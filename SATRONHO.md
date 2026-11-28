@@ -235,5 +235,9 @@ juego anota en el registro: cortes, descartes, búfer y tirones.
   (`bios_required`): sin ella `StartGame` lleva a Ajustes » Núcleo. Los discos (.cue/.ccd/.m3u)
   se reparten entre CD y Anillo mirando la primera pista («SEGA SEGASATURN»); los .chd, por el nombre
   de la carpeta.
+- **CD2 (LRPS2)** y **Cubo (Dolphin)**: se bajan de buildbot para Windows y Android. Dolphin necesita
+  `sistema/dolphin-emu/Sys` (`scripts/dolphin-sys.sh`, va en `assets/system`). La PS2 acepta la BIOS
+  con cualquier nombre en `sistema/pcsx2/bios` (`SystemDef::bios_dir`). Qué consola es cada disco lo
+  decide `DiscSystem` (cabecera con `SniffDisc`, tipo de CHD con `ChdTag`, y la carpeta o el nombre).
 - BIOS: `SystemDef::bios` lista los archivos que reconoce cada núcleo; `App::ImportBios` copia el
   archivo elegido con el nombre correcto (por nombre, tamaño y pistas como «jap» o «usa»).

@@ -22,7 +22,10 @@ Cada emulador de la familia tiene su nombre Satronho:
 | **Satronho 64** | Nintendo 64 | Disponible |
 | **Satronho Dual** | Nintendo DS (3DS más adelante) | Disponible |
 | **Satronho Anillo** | Sega Saturn (con tu BIOS) | Disponible |
-| Satronho Cubo, Sueño, CD2, Portátil | GameCube/Wii, Dreamcast, PlayStation 2, PSP | Más adelante |
+| **Satronho Sueño** | Dreamcast | Disponible |
+| **Satronho Portátil** | PSP | Disponible |
+| **Satronho CD2** | PlayStation 2 (con tu BIOS) | Disponible (en el celular, en prueba) |
+| **Satronho Cubo** | GameCube y Wii | Disponible |
 | [Satronho NX](https://github.com/Riddsc/satronho-nx) | Switch | App aparte |
 
 ## Lo que trae

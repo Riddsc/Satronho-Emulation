@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "libretro.h"
+#include "util/i18n.h"
 
 namespace Satronho {
 
@@ -285,6 +286,75 @@ std::vector<SystemDef> Build() {
     dc.core_defaults = {{"flycast_internal_resolution", "1280x960"}, {"flycast_enable_purupuru", "enabled"}};
     v.push_back(dc);
 
+    // PlayStation 2 con LRPS2 (PCSX2 hecho núcleo, con recompiladores para PC y para ARM64). El
+    // DualShock 2 tiene los mismos botones que el de la CD; los gatillos L2/R2 son analógicos.
+    SystemDef cd2 = Make("cd2", "CD2", "juegos de PlayStation 2", "PS2", "pcsx2", {"iso", "chd", "cso", "zso", "ciso", "gz", "cue", "elf"},
+                         "CD2", 0x2F5BD3, Layout::PlayStation2, false);
+    cd2.buttons = cd.buttons;
+    cd2.face = cd.face;
+    cd2.shoulders = cd.shoulders;
+    cd2.port_device = RETRO_DEVICE_JOYPAD;
+    cd2.analog = true;
+    cd2.disc = true;
+    cd2.gpu = true;
+    cd2.runahead_ok = false;
+    cd2.cpu_need = 2;
+    cd2.margin_gb = 5; // los DVD pesan hasta 4,7 GB
+    // LRPS2 busca la BIOS en «sistema/pcsx2/bios» con cualquier nombre (la reconoce por dentro).
+    cd2.bios = {{"pcsx2/bios/scph39001.bin", 4194304, "39001|30001|50001|70012|77001|90001|usa|america|ntsc-u|ntscu"},
+                {"pcsx2/bios/scph70000.bin", 4194304, "70000|10000|15000|18000|30000|50000|jap|japan|ntsc-j|ntscj"},
+                {"pcsx2/bios/scph70004.bin", 4194304, "70004|30004|39004|50004|eur|europe|pal"}};
+    cd2.bios_dir = "pcsx2/bios";
+    cd2.bios_required = true;
+    cd2.bios_note = "La PS2 necesita su BIOS original (un archivo de 4 MB, como SCPH-39001). No existe una libre que la reemplace. "
+                    "Ponla aquí con «Agregar BIOS…» o en la carpeta «BIOS» de Satronho Games.";
+    cd2.core_defaults = {{"pcsx2_renderer", "Auto"},
+                         {"pcsx2_fastboot", "enabled"},
+                         {"pcsx2_fastcdvd", "disabled"},
+                         {"pcsx2_deinterlace_mode", "Automatic"},
+                         {"pcsx2_shared_memory_cards", "enabled"}};
+#ifdef __ANDROID__
+    // En el celular el núcleo de PS2 es nuevo: se marca «en prueba» hasta que Ridds lo apruebe.
+    cd2.preview = true;
+    cd2.hint = "PS2 · en prueba";
+#endif
+    v.push_back(cd2);
+
+    // GameCube y Wii con Dolphin. El mando de la GameCube: A grande y verde, B rojo, X e Y en forma
+    // de riñón, Z sobre R y los gatillos L y R analógicos. En el RetroPad: A, B, X, Y iguales,
+    // L = L2, R = R2 y Z = R. Los juegos de Wii usan el Wiimote con Nunchuk (cambia en Núcleo).
+    SystemDef cubo = Make("cubo", "Cubo", "juegos de GameCube y Wii", "GC · Wii", "dolphin",
+                          {"gcm", "iso", "gcz", "rvz", "wbfs", "wia", "ciso", "tgc", "dol", "elf", "wad", "m3u"}, "CUBO", 0x7B5CE6,
+                          Layout::GameCube, false);
+    cubo.buttons = With({{RETRO_DEVICE_ID_JOYPAD_A, "A"},
+                         {RETRO_DEVICE_ID_JOYPAD_B, "B"},
+                         {RETRO_DEVICE_ID_JOYPAD_X, "X"},
+                         {RETRO_DEVICE_ID_JOYPAD_Y, "Y"},
+                         {RETRO_DEVICE_ID_JOYPAD_R, "Z"},
+                         {RETRO_DEVICE_ID_JOYPAD_L2, "L"},
+                         {RETRO_DEVICE_ID_JOYPAD_R2, "R"},
+                         {RETRO_DEVICE_ID_JOYPAD_START, "Start"}});
+    cubo.face = {{RETRO_DEVICE_ID_JOYPAD_Y}, {RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X}};
+    cubo.shoulders = {RETRO_DEVICE_ID_JOYPAD_L2, RETRO_DEVICE_ID_JOYPAD_R2, RETRO_DEVICE_ID_JOYPAD_R};
+    cubo.center = {RETRO_DEVICE_ID_JOYPAD_START};
+    cubo.center_title = "START";
+    // Wiimote + Nunchuk para los juegos de Wii; en los de GameCube Dolphin usa el mando de GameCube.
+    cubo.port_device = (3 << 8) | RETRO_DEVICE_JOYPAD;
+    cubo.analog = true;
+    cubo.disc = true;
+    cubo.gpu = true;
+    cubo.gpu_cpu = false; // Dolphin no dibuja con el procesador
+    cubo.runahead_ok = false;
+    cubo.cpu_need = 2;
+    cubo.margin_gb = 5;
+    cubo.bios_note = "No necesita BIOS: Dolphin trae todo lo que hace falta.";
+    cubo.core_defaults = {{"dolphin_aspect_ratio", "0"},             // la proporción real del juego (4:3 o 16:9)
+                          {"dolphin_shader_compilation_mode", "2"},  // sin tirones mientras prepara los sombreados
+                          {"dolphin_wiimote_default_device", "frontend"},
+                          {"dolphin_osd_enabled", "disabled"},
+                          {"dolphin_cheats_enabled", "disabled"}};
+    v.push_back(cubo);
+
     SystemDef gb = Make("bolsillo", "Bolsillo", "juegos de Game Boy y Game Boy Color", "GB · GBC", "mgba", {"gb", "gbc", "sgb"},
                         "BOLSILLO", 0x9BBC0F, Layout::GameBoy, true);
     gb.buttons = With(nintendo8);
@@ -389,7 +459,8 @@ std::string SystemsSentence() {
     std::string out;
     const auto& all = Systems();
     for (size_t i = 0; i < all.size(); ++i) {
-        if (i) out += i + 1 == all.size() ? " y " : ", ";
+        // La «y» se traduce aquí: sola es muy corta para que el traductor de trozos la encuentre.
+        if (i) out += i + 1 == all.size() ? I18n::Tr(" y ") : ", ";
         out += (i == 0 ? all[i].full : all[i].name) + " (" + all[i].hint + ")";
     }
     return out;
@@ -398,8 +469,6 @@ std::string SystemsSentence() {
 const std::vector<SoonSystem>& SoonSystems() {
     // En el orden en que van llegando.
     static const std::vector<SoonSystem> soon{
-        {"Cubo", "GC · Wii", "juegos de GameCube y Wii"},
-        {"CD2", "PS2", "juegos de PlayStation 2"},
         {"Dual", "3DS", "juegos de Nintendo 3DS, que se suman a Satronho Dual"},
     };
     return soon;

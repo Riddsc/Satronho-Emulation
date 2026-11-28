@@ -431,6 +431,7 @@ void App::DrawLibraryCarousel(const std::vector<const Game*>& list, const System
         if (g.system == "hexa" || g.system == "n64") return 1.38f;
         if (g.system == "cd" || g.system == "bolsillo_plus" || g.system == "bolsillo" || g.system == "sueno") return 1.0f;
         if (g.system == "portatil") return 0.58f; // caja de UMD, alta y angosta
+        if (g.system == "cd2" || g.system == "cubo") return 0.70f; // caja de DVD
         return 0.74f;
     };
     const int lo = std::max(0, carousel_index_ - 6), hi = std::min(n - 1, carousel_index_ + 6);
@@ -1127,6 +1128,10 @@ std::vector<int> App::GpuResSteps(const SystemDef& sys, int api) const {
     if (sys.id == "sueno") return {480, 720, 960, 1080, 1200, 1440, 1920, 2160, 2400, 2880};
     // PSP (PPSSPP): múltiplos de su pantalla de 480 × 272. Con el procesador, solo la original.
     if (sys.id == "portatil") return api == 3 ? std::vector<int>{272} : std::vector<int>{272, 544, 816, 1088, 1360, 1632, 1904, 2176, 2448, 2720};
+    // PS2 (LRPS2): múltiplos de su imagen de 640 × 448 (1×, 2×, 4× y 8×). Con el procesador, solo la original.
+    if (sys.id == "cd2") return api == 3 ? std::vector<int>{448} : std::vector<int>{448, 896, 1792, 3584};
+    // GameCube y Wii (Dolphin): múltiplos de 640 × 528, de 1× a 6× (4K).
+    if (sys.id == "cubo") return {528, 1056, 1584, 2112, 2640, 3168};
     if (api == 2) return {1, 2, 4, 8};          // ParaLLEl-RDP
     if (api == 3) return {1};                    // Angrylion: siempre la original
     return {240, 480, 720, 960, 1080, 1200, 1440, 1680, 1920, 2160, 2400, 2640, 2880}; // GLideN64
@@ -1137,10 +1142,12 @@ int App::ResHeight(int k, const SystemDef*) { return k > 16 ? k : k * 240; }
 std::string App::ResLabel(int k, const SystemDef* sys) const {
     const int h = ResHeight(k, sys);
     // La «original» de cada consola: 240 (PS1, 64), 480 (Dreamcast) o 272 (PSP).
-    const int native = sys && sys->id == "sueno" ? 480 : sys && sys->id == "portatil" ? 272 : 240;
+    const int native = sys && sys->id == "sueno" ? 480 : sys && sys->id == "portatil" ? 272 : sys && sys->id == "cd2" ? 448
+                     : sys && sys->id == "cubo" ? 528 : 240;
     const char* tag = h <= native ? "original" : h < 700 ? "" : h < 900 ? "HD" : h < 1300 ? "Full HD" : h < 1700 ? "2K" : h < 3000 ? "4K" : "8K";
     std::string s;
     if (k > 16 && sys && sys->id == "portatil") s = Fmt("%d× · %d × %d", h / 272, h * 480 / 272, h);
+    else if (k > 16 && sys && (sys->id == "cd2" || sys->id == "cubo")) s = Fmt("%d× · %d × %d", h / native, h * 640 / native, h);
     else if (k > 16) s = Fmt("%d × %d", h * 4 / 3, h);
     else s = Fmt("%d× · %d × %d", k, 320 * k, h);
     if (*tag) s += Fmt("  (%dp · %s)", h, tag);
@@ -1207,6 +1214,8 @@ int App::GpuResFor(const SystemDef& sys, int api) const {
         const int p = PhonePower();
         if (sys.id == "sueno") cap = p >= 3 ? 1440 : p >= 1 ? 960 : 480;
         else if (sys.id == "portatil") cap = p >= 2 ? 816 : p >= 1 ? 544 : 272;
+        else if (sys.id == "cd2") cap = p >= 3 ? 896 : 448;
+        else if (sys.id == "cubo") cap = p >= 2 ? 1056 : 528;
         else cap = p >= 3 ? 3 * 240 : p >= 1 ? 2 * 240 : 240;
     }
 #endif
@@ -1243,6 +1252,9 @@ int App::ApplyPlayers(const SystemDef& sys, bool in_game) {
         // Multitap: hasta 5 jugadores con uno en el puerto 2; hasta 8 con los dos.
         core_.SetOption("beetle_psx_hw_enable_multitap_port1", n > 5 ? "enabled" : "disabled");
         core_.SetOption("beetle_psx_hw_enable_multitap_port2", n > 2 ? "enabled" : "disabled");
+    } else if (sys.id == "cd2") {
+        // Multitap de PS2: con uno en el puerto 1 juegan hasta 5; con los dos, hasta 8.
+        core_.SetOption("pcsx2_multitap", n > 5 ? "ports 1 and 2" : n > 2 ? "port 1" : "disabled");
     } else if (sys.id == "anillo") {
         core_.SetOption("beetle_saturn_multitap_port1", n > 7 ? "enabled" : "disabled");
         core_.SetOption("beetle_saturn_multitap_port2", n > 2 ? "enabled" : "disabled");
@@ -1276,6 +1288,9 @@ void App::ApplyGpuChoice(const SystemDef& sys) {
             smart("beetle_psx_hw_widescreen_hack_aspect_ratio", "16:9");
         } else if (sys.id == "sueno") {
             smart("flycast_widescreen_hack", "enabled");
+        } else if (sys.id == "cd2") {
+            // Solo los parches de pantalla ancha que trae la base de datos del núcleo (los seguros).
+            smart("pcsx2_widescreen_hint", "enabled (16:9)");
         } else if (sys.id == "n64" && api == 1) {
             // Solo GLideN64 (OpenGL) abre la vista sin estirar; con los otros dibujos queda en 4:3.
             smart("mupen64plus-aspect", "16:9 adjusted");
@@ -1289,6 +1304,20 @@ void App::ApplyGpuChoice(const SystemDef& sys) {
         const bool bios = fs::exists(Paths::System() / "dc" / "dc_boot.bin", ec);
         core_.SetOption("flycast_hle_bios", bios ? "disabled" : "enabled");
         Log::Info("Sueño: %s a %dx%d%s", api_name, res * 4 / 3, res, bios ? " · BIOS original" : " · BIOS interna");
+        return;
+    }
+    if (sys.id == "cd2") {
+        core_.SetOption("pcsx2_renderer", api == 3 ? "Software (SW)" : "Auto");
+        const int k = Floor(std::max(1, res / 448), {1, 2, 4, 8});
+        core_.SetOption("pcsx2_upscale_multiplier", k == 1 ? "1x (Native)" : std::to_string(k) + "x");
+        Log::Info("CD2: %s a %d×", api_name, k);
+        return;
+    }
+    if (sys.id == "cubo") {
+        core_.SetOption("dolphin_renderer", "Hardware");
+        const int k = std::clamp(res / 528, 1, 6);
+        core_.SetOption("dolphin_efb_scale", std::to_string(k));
+        Log::Info("Cubo: %s a %d× (%d × %d)", api_name, k, 640 * k, 528 * k);
         return;
     }
     if (sys.id == "portatil") {

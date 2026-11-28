@@ -56,7 +56,7 @@ void Settings::Load(const Ini& ini) {
 
     gpu_api.clear();
     gpu_res.clear();
-    for (const char* id : {"cd", "n64", "sueno", "portatil"}) {
+    for (const char* id : {"cd", "n64", "sueno", "portatil", "cd2", "cubo"}) {
         const std::string b = std::string("gpu.") + id + ".";
         if (ini.Values().count(b + "motor")) gpu_api[id] = std::clamp(ini.GetInt(b + "motor", 0), 0, 3);
         if (ini.Values().count(b + "resolucion")) gpu_res[id] = std::clamp(ini.GetInt(b + "resolucion", 0), 0, 4320);
@@ -235,6 +235,15 @@ std::vector<SystemVerdict> Verdicts(const HardwareInfo& hw) {
             else v = {sys.id, 2, sys.id == "cd" ? "Puede ir justo: si va lento, pon la resolución interna en 1x." : "Puede ir justo en algunos juegos."};
             break;
         case 2:
+            if (sys.id == "cd2" || sys.id == "cubo") {
+                // PS2 y GameCube/Wii: las más exigentes. Piden tarjeta gráfica y un procesador moderno.
+                if (!hw.gpu_render) v = {sys.id, 3, sys.id == "cubo" ? "Necesita tarjeta gráfica (OpenGL o Vulkan): sin ella no arranca."
+                                                                     : "Va a ir muy lento: sin tarjeta gráfica la PS2 se dibuja con el procesador."};
+                else if (t >= 12) v = {sys.id, 1, "Va bien en la mayoría de juegos: se dibuja con la tarjeta gráfica."};
+                else if (t >= 8) v = {sys.id, 2, "Puede ir justo en los juegos más exigentes: deja la resolución en 1× o 2×."};
+                else v = {sys.id, 3, "Puede ir lento: esta consola pide un procesador de 8 hilos o más."};
+                break;
+            }
             if (sys.id == "sueno" || sys.id == "portatil") {
                 // Dreamcast y PSP necesitan la tarjeta gráfica y un procesador de 4 hilos o más.
                 if (!hw.gpu_render) v = {sys.id, 3, sys.id == "sueno" ? "Necesita tarjeta gráfica (OpenGL o Vulkan): sin ella no arranca."

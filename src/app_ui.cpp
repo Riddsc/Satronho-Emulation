@@ -315,7 +315,8 @@ void App::DrawSidebar(float width) {
             if (hov) dl->AddRectFilled(p, {p.x + w, p.y + h}, U32(Color::Surface2, 0.6f), S(10));
             dl->AddCircleFilled({p.x + S(24), p.y + h * 0.5f}, S(4), U32(Color::Accent));
             FontScope f(GetFonts().medium, 14);
-            const std::string t = Fmt("Sigue %s  ·  y %zu más", SoonSystems().front().name, SoonSystems().size() - 1);
+            const std::string t = SoonSystems().size() > 1 ? Fmt("Sigue %s  ·  y %zu más", SoonSystems().front().name, SoonSystems().size() - 1)
+                                                           : Fmt("Sigue %s  ·  %s", SoonSystems().front().name, SoonSystems().front().hint);
             dl->AddText({p.x + S(44), p.y + (h - ImGui::GetFontSize()) * 0.5f}, U32(Color::Muted), Tr(t.c_str()));
             if (hov) {
                 std::string names;
@@ -1488,7 +1489,7 @@ void App::DrawSettingsPerformance() {
     RowEnd();
     if (settings_.rewind) {
         RowBegin("También en las consolas pesadas",
-                 "PS1, DS, Saturn y 64 guardan varios MB por paso y en equipos modestos pueden dar tirones. Apagado de fábrica.");
+                 "PS1, DS, Saturn y 64 guardan varios MB por paso y en equipos modestos pueden dar tirones. Apagado de fábrica. CD2 y Cubo no rebobinan: sus estados pesan demasiado.");
         changed |= Toggle("##rwh", &settings_.rewind_heavy);
         RowEnd();
         RowBegin("Cuánto se puede rebobinar", "Segundos hacia atrás como máximo.");
@@ -1641,7 +1642,10 @@ void App::DrawSettingsCore() {
         }
         std::string names;
         for (size_t i = 0; i < tsys.bios.size(); ++i) names += std::string(i ? ", " : "") + tsys.bios[i].name;
-        RowBegin(("BIOS de " + tsys.full).c_str(), (status + tsys.bios_note + " Nombres que reconoce: " + names + ".").c_str());
+        if (*tsys.bios_dir) names = TrFmt("cualquier archivo de BIOS en «%s»", tsys.bios_dir); // PS2: vale cualquier nombre
+        // Cada trozo se traduce por separado (la frase armada entera no está en los idiomas).
+        RowBegin(TrFmt("BIOS de %s", tsys.full.c_str()).c_str(),
+                 (std::string(Tr(status.c_str())) + Tr(tsys.bios_note) + Tr(" Nombres que reconoce: ") + names + ".").c_str());
         if (Button(have.empty() ? "Agregar BIOS…" : "Agregar otra…", tsys.bios_required && have.empty() ? ButtonKind::Primary : ButtonKind::Secondary,
                    {0, 0}, Icon::Chip, true))
             PickBios(tsys);

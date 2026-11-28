@@ -3,6 +3,37 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 28 (28 nov): Satronho CD2 (PS2) y Satronho Cubo (GameCube/Wii)
+
+Ridds pidió dos consolas nuevas con PS2 incluida (eligió Cubo como la segunda), PS2 también en el
+celular marcada «en prueba», y directo la oficial (sin APK de prueba). Qué trae:
+- **CD2** (`cd2`, núcleo `pcsx2` = LRPS2 de libretro/ps2, que ya tiene recompiladores ARM64): un solo
+  núcleo para PC y Android, bajado de buildbot (`build-core-descargado.sh pcsx2`). BIOS obligatoria en
+  `sistema/pcsx2/bios` con **cualquier nombre** (`SystemDef::bios_dir`; `BiosFound` cuenta cualquier
+  archivo de 4 MB ahí). Opciones: `pcsx2_renderer` «Auto» (pide el contexto preferido del hub) o
+  «Software (SW)», `pcsx2_upscale_multiplier` 1x/2x/4x/8x (pasos en alto exacto 448·k), multitap por
+  `pcsx2_multitap`, pantalla ancha inteligente = `pcsx2_widescreen_hint`. En Android `preview = true`
+  (pista «PS2 · en prueba» y aviso de Ñoño una vez por sesión).
+- **Cubo** (`cubo`, núcleo `dolphin` de libretro/dolphin, activo en 2026): necesita `Sys` en
+  `sistema/dolphin-emu/Sys` (`scripts/dolphin-sys.sh`, sin temas ni idiomas que no se usan, ~12 MB).
+  `dolphin_efb_scale` 1-6 (pasos 528·k), sin dibujo por procesador, `port_device` = Wiimote+Nunchuk
+  ((3<<8)|1): los juegos de GameCube igual usan el mando de GameCube. Mapa: L = L2, R = R2, Z = R.
+- **Reconocer discos** (`library.cpp`): `SniffDisc` lee la cabecera (GameCube/Wii por número mágico,
+  WBFS/RVZ/WIA/GCZ, ISO9660 «PSP GAME» o «PLAYSTATION» + SYSTEM.CNF con BOOT2 = PS2, también en .bin
+  de 2352). `ChdTag` («DVD » = PS2 salvo carpeta de PSP). Extensiones solo de Dolphin: `IsCuboExt`.
+- **Visual**: `Layout::PlayStation2` (DualShock 2 negro, `DrawPlayStation(c, true)`) y
+  `Layout::GameCube` (`DrawGameCube`) en PC y Kotlin (`Mandos.kt`); caja de DVD en `DrawCartridge` y en
+  la etiqueta de Kotlin; colores de botones en `LookFor`/`caraDe`. «formas» en app_native(_pages).cpp
+  tiene el mismo orden que `Layout`.
+- Sin rebobinar en CD2/Cubo (`RewindActive`): estados de decenas de MB.
+- **Textos**: ~150 traducciones nuevas en `extra.txt` (notas de BIOS que no se traducían, errores al
+  abrir juegos, atajos, conversión a .chd, opciones nuevas). `SystemsSentence` traduce la «y».
+  `IconText` ahora parte en varias líneas.
+- **Falta probar** (pedírselo a Ridds): un juego de PS2 en PC y en el celular (con su BIOS), uno de
+  GameCube y uno de Wii (mando y Nunchuk), y que la biblioteca ponga cada .iso en su consola.
+- Si buildbot deja de tener `pcsx2` o `dolphin` para Android, se compilan con el NDK (cmake) como
+  melonDS; los pasos ya no tienen `continue-on-error` para que no salga una build sin esos núcleos.
+
 ## Build 27 publicada (26 nov): pantalla inteligente, Switch completo, NX en PC, fluidez y visuales
 
 Ridds pidió todo en la 27, sin APK de prueba. Qué trae y dónde está:

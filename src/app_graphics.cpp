@@ -318,6 +318,64 @@ const std::vector<OptionInfo>& KnownOptions(const std::string& sys) {
             {"16x", "16×", "Lo más nítido."}}},
           {"ppsspp_texture_deposterize", "Suavizar bandas de color", "Quita los escalones de color en los degradados de las texturas.",
            {{"disabled", "Desactivado", nullptr}, {"enabled", "Activado", "Degradados más suaves."}}}}},
+        {"cd2",
+         {{"pcsx2_widescreen_hint", "Pantalla ancha (parches)", "Usa los parches de pantalla ancha que trae el núcleo para cada juego. Se aplica al reabrir el juego.",
+           {{"disabled", "Desactivada", "4:3, como la consola."},
+            {"enabled (16:9)", "16:9", "Para pantallas anchas normales."},
+            {"enabled (16:10)", "16:10", "Para pantallas de portátil 16:10."},
+            {"enabled (21:9)", "21:9", "Para monitores ultra anchos."}}},
+          {"pcsx2_texture_filtering", "Filtrado de texturas", "Cómo se ven las texturas al agrandarse.",
+           {{"Bilinear (PS2)", "Como la consola", "Suaviza solo lo que la PS2 suavizaba."},
+            {"Nearest", "Píxel exacto", "Texturas nítidas y pixeladas."},
+            {"Bilinear (Forced)", "Suave siempre", "Suaviza todo, también los textos."},
+            {"Bilinear (Forced excluding sprite)", "Suave sin tocar textos", "Suaviza el mundo 3D y deja nítidos los menús."}}},
+          {"pcsx2_anisotropic_filtering", "Filtrado anisotrópico", "Deja nítidas las texturas del suelo y las paredes que se ven de lado.",
+           {{"disabled", "Apagado", "Como la consola."},
+            {"2x", "2×", nullptr},
+            {"4x", "4×", "Nítido, casi sin costo."},
+            {"8x", "8×", nullptr},
+            {"16x", "16×", "Lo más nítido."}}},
+          {"pcsx2_blending_accuracy", "Precisión de las mezclas", "Qué tan exactas salen las transparencias y los efectos de luz.",
+           {{"Minimum", "Mínima", "Lo más rápido; algunos efectos se ven mal."},
+            {"Basic", "Básica", "El equilibrio recomendado."},
+            {"Medium", "Media", "Más exacta; pide más a la tarjeta."},
+            {"High", "Alta", "Para tarjetas potentes."},
+            {"Full", "Completa", "Muy pesada."},
+            {"Maximum", "Máxima", "Solo para probar."}}},
+          {"pcsx2_deinterlace_mode", "Desentrelazado", "Muchos juegos de PS2 dibujan en líneas alternas; esto evita el temblor.",
+           {{"Automatic", "Automático", "Lo que mejor le va a cada juego."},
+            {"Off", "Apagado", nullptr},
+            {"Blend TFF", "Mezcla", "Sin temblor, un poco más suave."},
+            {"Adaptive TFF", "Adaptativo", "Nítido quieto y limpio en movimiento."},
+            {"Bob TFF", "Bob", "Sin peinado, con un leve parpadeo."}}},
+          {"pcsx2_pcrtc_antiblur", "Quitar el desenfoque", "Algunos juegos desenfocaban la imagen a propósito para la tele.",
+           {{"enabled", "Activado", "Imagen más nítida."}, {"disabled", "Desactivado", "Como la consola."}}}}},
+        {"cubo",
+         {{"dolphin_widescreen_hack", "Pantalla ancha (16:9)", "Abre la vista de los juegos 3D para llenar una pantalla ancha.",
+           {{"disabled", "Desactivada", "La proporción del juego."},
+            {"enabled", "Activada", "Ves más a los lados; en algunos juegos aparecen cosas que no debían verse."}}},
+          {"dolphin_max_anisotropy", "Filtrado anisotrópico", "Deja nítidas las texturas del suelo y las paredes que se ven de lado.",
+           {{"0", "Apagado", "Como la consola."},
+            {"1", "2×", nullptr},
+            {"2", "4×", "Nítido, casi sin costo."},
+            {"3", "8×", nullptr},
+            {"4", "16×", "Lo más nítido."}}},
+          {"dolphin_anti_aliasing", "Bordes suaves (antialias)", "Quita los dientes de sierra de los bordes.",
+           {{"0", "Apagado", "Lo más liviano."},
+            {"1", "2× MSAA", "Un poco más suave."},
+            {"2", "4× MSAA", "Bordes limpios; recomendado en tarjetas dedicadas."},
+            {"3", "8× MSAA", "Muy limpio; pide más a la tarjeta."},
+            {"5", "4× SSAA", "Lo más limpio; muy pesado."}}},
+          {"dolphin_force_texture_filtering_mode", "Filtrado de texturas", "Cómo se ven las texturas al agrandarse.",
+           {{"0", "Como el juego", "Lo que pide cada juego."},
+            {"1", "Píxel exacto", "Texturas nítidas."},
+            {"2", "Suave", "Texturas suaves."}}},
+          {"dolphin_shader_compilation_mode", "Preparación de sombreados", "Cómo prepara Dolphin los efectos la primera vez que aparecen.",
+           {{"2", "Sin tirones", "Usa sombreados universales mientras prepara los suyos. Recomendado."},
+            {"0", "Exacta", "Espera a tenerlos listos: puede dar tirones la primera vez."},
+            {"3", "Rápida", "No espera: a veces falta un efecto por un instante."}}},
+          {"dolphin_texture_cache_accuracy", "Precisión de texturas", "Algunos juegos cambian sus texturas muy seguido.",
+           {{"128", "Rápida", "La recomendada."}, {"512", "Media", nullptr}, {"0", "Segura", "Para juegos con texturas que fallan; más pesada."}}}}},
         {"anillo",
          {{"beetle_saturn_horizontal_blend", "Suavizado horizontal", "Algunos juegos de Saturn usaban el desenfoque de la tele para hacer transparencias.",
            {{"disabled", "Desactivado", "Imagen nítida."}, {"enabled", "Activado", "Mezcla píxeles vecinos: transparencias como en la tele."}}},
@@ -565,6 +623,12 @@ void App::DrawSettingsVideo() {
                 : sys->id == "cd"
                 ? (api_now == 1 ? "Ahora: OpenGL. Funciona en cualquier tarjeta." : api_now == 2 ? "Ahora: Vulkan. Más rápido en tarjetas NVIDIA y AMD."
                                                                 : "Ahora: el procesador. Fiel, pero solo hasta 2× y más lento.")
+                : sys->id == "cd2"
+                ? (api_now == 1 ? "Ahora: OpenGL. Funciona en cualquier tarjeta." : api_now == 2 ? "Ahora: Vulkan. Suele ser el más rápido para la PS2."
+                                                                : "Ahora: el procesador. El más fiel, pero muy pesado y solo a la resolución original.")
+                : sys->id == "cubo"
+                ? (api_now == 2 ? "Ahora: Vulkan. Suele rendir más en tarjetas NVIDIA y AMD; si un juego se ve raro, prueba OpenGL."
+                                : "Ahora: OpenGL. Funciona en cualquier tarjeta. Dolphin no puede dibujar con el procesador.")
                 : (api_now == 1 ? "Ahora: GLideN64 con OpenGL. Acepta resoluciones exactas y tiene más filtros."
                    : api_now == 2 ? "Ahora: ParaLLEl-RDP con Vulkan. El más fiel a la consola; sube de 2 en 2."
                                   : "Ahora: Angrylion con el procesador. Muy fiel, pero pesado y sin subir la resolución.");
@@ -591,6 +655,10 @@ void App::DrawSettingsVideo() {
                 const bool exact = sys->id == "n64" && api_now == 1;
                 if (sys->id == "sueno")
                     ChoiceNote("La Dreamcast dibuja a 640 × 480. Flycast la sube al tamaño exacto que elijas; la marcada «como tu pantalla» es la ideal.");
+                else if (sys->id == "cd2")
+                    ChoiceNote("La PS2 dibuja a unos 640 × 448 y el núcleo la sube en 2×, 4× y 8×. Desde 2× ya se ve en HD; si va lento, vuelve a 1×.");
+                else if (sys->id == "cubo")
+                    ChoiceNote("La GameCube y la Wii dibujan a 640 × 528. Dolphin la sube en múltiplos: 2× es HD, 3× es Full HD y 6× es 4K.");
                 else if (sys->id == "portatil")
                     ChoiceNote("La pantalla de la PSP es de 480 × 272 y PPSSPP la sube en múltiplos (2×, 3×…). Si eliges una más grande que tu "
                                "pantalla, se achica y se ve más nítida.");
@@ -948,6 +1016,8 @@ void App::NativePageCore(NPage& p) {
         }
         std::string names;
         for (size_t i = 0; i < sys->bios.size(); ++i) names += std::string(i ? ", " : "") + sys->bios[i].name;
+        // PS2: vale cualquier nombre dentro de su carpeta.
+        if (*sys->bios_dir) names = TrFmt("cualquier archivo de BIOS en «%s»", sys->bios_dir);
         p.Info(TrFmt("BIOS de %s", Tr(sys->full).c_str()), status + Tr(sys->bios_note) + " " + Tr("Nombres que reconoce: ") + names + ".", "chip");
         p.Info("Cómo agregarla", "Compártela desde WhatsApp, Drive o Archivos con «Abrir con» Satronho Emulation, o ponla en una carpeta de juegos: la reconozco sola.",
                "info");

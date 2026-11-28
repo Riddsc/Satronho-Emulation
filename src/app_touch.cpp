@@ -67,7 +67,7 @@ struct FaceLook {
 FaceLook LookFor(const std::string& sys, const std::string& name) {
     FaceLook l;
     // PlayStation y PSP: botones grafito con las cuatro figuras de colores.
-    if (sys == "cd" || sys == "portatil") {
+    if (sys == "cd" || sys == "cd2" || sys == "portatil") {
         l.base = 0x2B2C36;
         if (name == "Triángulo") { l.kind = FaceLook::Triangle; l.glyph = 0x3FD9A2; }
         else if (name == "Círculo") { l.kind = FaceLook::Circle; l.glyph = 0xFF5D70; }
@@ -89,6 +89,12 @@ FaceLook LookFor(const std::string& sys, const std::string& name) {
     else if (sys == "dual") { l.base = 0xD8D9E0; l.glyph = 0x2B2B33; }      // DS: grises claros
     else if (sys == "mega") { l.base = 0x232329; l.glyph = 0xD9D9E2; }      // Genesis: negros
     else if (sys == "anillo") { l.base = 0x34343F; l.glyph = 0xE6E6EF; }    // Saturn
+    else if (sys == "cubo") {                                               // GameCube: A verde, B rojo, X/Y claros, Z morado
+        if (name == "A") l.base = 0x2EA85A;
+        else if (name == "B") l.base = 0xD8383F;
+        else if (name == "X" || name == "Y") { l.base = 0xD4D3DE; l.glyph = 0x3A3550; }
+        else if (name == "Z") l.base = 0x6A4FD6;
+    }
     else if (sys == "n64") {
         if (name == "A") l.base = 0x2D53D4;
         else if (name == "B") l.base = 0x2CA14F;

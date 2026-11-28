@@ -359,15 +359,19 @@ private fun stick(c: Ctx, id: Int, x: Float, y: Float, baseR: Float, knobR: Floa
     if (id >= 0) c.ring(id, c.P(x + sx, y + sy), c.L(knobR))
 }
 
-private fun drawPlayStation(c: Ctx) {
+/** `ps2`: el DualShock 2, negro (Satronho CD2). */
+private fun drawPlayStation(c: Ctx, ps2: Boolean = false) {
     val dl = c.dl
-    val shell = col(190, 192, 201)
-    val shellDark = col(160, 162, 173)
-    val ink = col(110, 112, 124)
-    hombro(c, Rp.L2, 100f, 230f, 0f, 52f, col(140, 142, 154), ESQ_ARRIBA, 12f, "L2", 13f, col(80, 82, 94), 13f)
-    hombro(c, Rp.R2, 430f, 560f, 0f, 52f, col(140, 142, 154), ESQ_ARRIBA, 12f, "R2", 13f, col(80, 82, 94), 13f)
-    hombro(c, Rp.L, 104f, 226f, 30f, 80f, col(165, 167, 178), ESQ_ARRIBA, 12f, "L1", 43f, col(80, 82, 94), 13f)
-    hombro(c, Rp.R, 434f, 556f, 30f, 80f, col(165, 167, 178), ESQ_ARRIBA, 12f, "R1", 43f, col(80, 82, 94), 13f)
+    val shell = if (ps2) col(44, 45, 54) else col(190, 192, 201)
+    val shellDark = if (ps2) col(30, 31, 38) else col(160, 162, 173)
+    val ink = if (ps2) col(150, 152, 168) else col(110, 112, 124)
+    val gAtras = if (ps2) col(58, 60, 70) else col(140, 142, 154)
+    val gAdelante = if (ps2) col(74, 76, 88) else col(165, 167, 178)
+    val gTinta = if (ps2) col(190, 192, 206) else col(80, 82, 94)
+    hombro(c, Rp.L2, 100f, 230f, 0f, 52f, gAtras, ESQ_ARRIBA, 12f, "L2", 13f, gTinta, 13f)
+    hombro(c, Rp.R2, 430f, 560f, 0f, 52f, gAtras, ESQ_ARRIBA, 12f, "R2", 13f, gTinta, 13f)
+    hombro(c, Rp.L, 104f, 226f, 30f, 80f, gAdelante, ESQ_ARRIBA, 12f, "L1", 43f, gTinta, 13f)
+    hombro(c, Rp.R, 434f, 556f, 30f, 80f, gAdelante, ESQ_ARRIBA, 12f, "R1", 43f, gTinta, 13f)
     fun body(dx: Float, dy: Float, color: Int) {
         dl.rectFilled(c.P(120 + dx, 62 + dy), c.P(540 + dx, 250 + dy), color, c.L(60))
         for (side in 0 until 2) {
@@ -382,10 +386,11 @@ private fun drawPlayStation(c: Ctx) {
     body(5f, 10f, col(0, 0, 0, 80))
     body(0f, 0f, shell)
     dl.circleFilled(c.P(150, 160), c.L(66), shellDark)
-    dpad(c, 150f, 160f, 104f, col(205, 207, 215), col(150, 152, 163))
+    if (ps2) dpad(c, 150f, 160f, 104f, col(70, 72, 84), col(110, 112, 126))
+    else dpad(c, 150f, 160f, 104f, col(205, 207, 215), col(150, 152, 163))
     fun small(id: Int, x: Float, t: String, tri: Boolean) {
         c.hit(id, x, 150, 24)
-        val cc = if (c.down(id)) c.oro() else col(96, 98, 110)
+        val cc = if (c.down(id)) c.oro() else if (ps2) col(120, 122, 136) else col(96, 98, 110)
         if (tri) dl.triFilled(c.P(x - 16, 141), c.P(x - 16, 159), c.P(x + 16, 150), cc)
         else dl.rectFilled(c.P(x - 16, 143), c.P(x + 16, 157), cc, c.L(3))
         c.marco(id, c.P(x - 24, 134), c.P(x + 24, 166), 8f)
@@ -393,10 +398,69 @@ private fun drawPlayStation(c: Ctx) {
     }
     small(Rp.SELECT, 290f, "SELECT", false)
     small(Rp.START, 370f, "START", true)
+    if (ps2) {
+        // Botón ANALOG con su luz roja.
+        dl.circleFilled(c.P(330, 214), c.L(9), col(24, 24, 30))
+        dl.circleFilled(c.P(330, 196), c.L(4), col(240, 70, 80))
+        c.text("ANALOG", 330, 234, 9, ink)
+    }
     dl.circleFilled(c.P(510, 160), c.L(84), shellDark)
     figurasPs(c, listOf(Triple(Rp.X, 510f, 110f), Triple(Rp.Y, 460f, 160f), Triple(Rp.A, 560f, 160f), Triple(Rp.B, 510f, 210f)), 24f, 10f, 2.5f)
-    stick(c, Rp.L3, 240f, 250f, 44f, 31f, col(70, 72, 82), col(44, 45, 52))
-    stick(c, Rp.R3, 420f, 250f, 44f, 31f, col(70, 72, 82), col(44, 45, 52))
+    val baseStick = if (ps2) col(26, 27, 33) else col(70, 72, 82)
+    stick(c, Rp.L3, 240f, 250f, 44f, 31f, baseStick, col(44, 45, 52))
+    stick(c, Rp.R3, 420f, 250f, 44f, 31f, baseStick, col(44, 45, 52))
+}
+
+/**
+ * GameCube (diseño 640 × 420), como DrawGameCube en PC: mando morado, A grande y verde, B rojo, X e Y
+ * en forma de riñón, palanca C amarilla, gatillos L y R y Z sobre el R. RetroPad: L = L2, R = R2, Z = R.
+ */
+private fun drawGameCube(c: Ctx) {
+    val dl = c.dl
+    val shell = col(104, 88, 196)
+    val shellDark = col(80, 66, 164)
+    val ink = col(206, 200, 240)
+    hombro(c, Rp.L2, 90f, 220f, 8f, 74f, col(170, 162, 214), ESQ_ARRIBA, 26f, "L", 30f, col(70, 60, 130), 15f)
+    hombro(c, Rp.R2, 420f, 550f, 8f, 74f, col(170, 162, 214), ESQ_ARRIBA, 26f, "R", 30f, col(70, 60, 130), 15f)
+    run {
+        val id = Rp.R
+        c.hit(id, 485, 70, 30)
+        val a = c.P(440, 56)
+        val b = c.P(530, 82)
+        dl.rectFilled(a, b, if (c.down(id)) c.oro() else col(120, 90, 230), c.L(12))
+        c.marco(id, a, b, 14f)
+        c.text("Z", 485, 69, 13, if (c.down(id)) col(60, 40, 0) else col(236, 230, 255))
+    }
+    fun body(dx: Float, dy: Float, color: Int) {
+        dl.rectFilled(c.P(60 + dx, 70 + dy), c.P(580 + dx, 250 + dy), color, c.L(86))
+        for (side in 0 until 2) {
+            val x0 = if (side == 1) 470f else 170f
+            val x1 = if (side == 1) 510f else 130f
+            for (i in 0..10) {
+                val t = i / 10f
+                dl.circleFilled(c.P(x0 + (x1 - x0) * t + dx, 190 + 150 * t + dy), c.L(104 - 42 * t), color)
+            }
+        }
+    }
+    body(5f, 10f, col(0, 0, 0, 80))
+    body(0f, 0f, shell)
+    dl.circleFilled(c.P(160, 150), c.L(58), shellDark)
+    stick(c, -1, 160f, 150f, 50f, 34f, col(140, 138, 160), col(176, 174, 194))
+    dpad(c, 236f, 262f, 74f, col(150, 146, 176), col(110, 106, 140))
+    round(c, Rp.START, 320f, 160f, 13f, col(170, 166, 196), col(200, 196, 222))
+    c.text("START", 320, 188, 10, ink)
+    dl.circleFilled(c.P(480, 160), c.L(70), shellDark)
+    round(c, Rp.A, 480f, 160f, 34f, col(46, 168, 90), col(96, 204, 134))
+    letra(c, Rp.A, "A", 480f, 160f, 22f, col(255, 255, 255, 230))
+    round(c, Rp.B, 418f, 204f, 19f, col(216, 56, 63), col(240, 110, 116))
+    letra(c, Rp.B, "B", 418f, 204f, 14f, col(255, 255, 255, 230))
+    pill(c, Rp.X, 536f, 150f, 44f, 22f, 80f, col(212, 211, 222))
+    letra(c, Rp.X, "X", 536f, 150f, 13f, col(70, 64, 100))
+    pill(c, Rp.Y, 474f, 104f, 44f, 22f, -12f, col(212, 211, 222))
+    letra(c, Rp.Y, "Y", 474f, 104f, 13f, col(70, 64, 100))
+    dl.circleFilled(c.P(404, 268), c.L(42), shellDark)
+    stick(c, -1, 404f, 268f, 36f, 22f, col(196, 160, 30), col(242, 200, 46))
+    c.text("C", 404, 268, 12, col(110, 80, 0))
 }
 
 private fun drawN64(c: Ctx) {
@@ -566,6 +630,8 @@ fun disenoControl(forma: String): Pair<Float, Float> = when (forma) {
     "saturn" -> 640f to 340f
     "dreamcast" -> 600f to 440f
     "psp" -> 700f to 300f
+    "playstation2" -> 660f to 390f
+    "gamecube" -> 640f to 420f
     else -> 692f to 318f
 }
 
@@ -591,6 +657,8 @@ fun dibujarControl(p: Pintor, forma: String, x: Float, y: Float, ancho: Float, a
         "saturn" -> drawSaturn(c)
         "dreamcast" -> drawDreamcast(c)
         "psp" -> drawPsp(c)
+        "playstation2" -> drawPlayStation(c, true)
+        "gamecube" -> drawGameCube(c)
         else -> drawNes(c)
     }
     return c.zonas
@@ -607,7 +675,7 @@ class Cara(var base: Int = 0x2A2B35, var glifo: Int = 0xF4F2FA, var tipo: Int = 
 
 fun caraDe(sistema: String, nombre: String): Cara {
     val l = Cara()
-    if (sistema == "cd" || sistema == "portatil") {
+    if (sistema == "cd" || sistema == "cd2" || sistema == "portatil") {
         l.base = 0x2B2C36
         when (nombre) {
             "Triángulo" -> { l.tipo = Cara.TRIANGULO; l.glifo = 0x3FD9A2 }
@@ -629,6 +697,12 @@ fun caraDe(sistema: String, nombre: String): Cara {
         "dual" -> { l.base = 0xD8D9E0; l.glifo = 0x2B2B33 }
         "mega" -> { l.base = 0x232329; l.glifo = 0xD9D9E2 }
         "anillo" -> { l.base = 0x34343F; l.glifo = 0xE6E6EF }
+        "cubo" -> when (nombre) {
+            "A" -> l.base = 0x2EA85A
+            "B" -> l.base = 0xD8383F
+            "X", "Y" -> { l.base = 0xD4D3DE; l.glifo = 0x3A3550 }
+            "Z" -> l.base = 0x6A4FD6
+        }
         "n64" -> when {
             nombre == "A" -> l.base = 0x2D53D4
             nombre == "B" -> l.base = 0x2CA14F
@@ -920,6 +994,27 @@ fun cartucho(p: Pintor, x: Float, y: Float, w: Float, h: Float, tono: Int, titul
             p.rectFilled(c0, V(c0.x + cw * 0.07f, c1.y), col(24, 24, 32), cw * 0.03f, ESQ_ARRIBA_IZQ or ESQ_ABAJO_IZQ)
             label(V(c0.x + cw * 0.1f, c0.y + ch * 0.05f), V(c1.x - cw * 0.04f, c1.y - ch * 0.05f), 0.16f)
             p.rect(c0, c1, col(255, 255, 255, 40), cw * 0.03f, 1f)
+        }
+        "playstation2", "gamecube" -> {
+            // Caja de DVD alta (azul en PS2, morada en Cubo) con el disco que asoma, como en PC.
+            val gc = forma == "gamecube"
+            val ch = min(h * 0.80f, w * 0.86f)
+            val cw = ch * (if (gc) 0.72f else 0.70f)
+            val c0 = V(x + (w - cw) * 0.5f - w * 0.05f, y + (h - ch) * 0.55f)
+            val c1 = V(c0.x + cw, c0.y + ch)
+            val dc = V(c1.x + cw * 0.02f, c0.y + ch * 0.30f)
+            val dr = cw * (if (gc) 0.30f else 0.42f)
+            p.circleFilled(V(dc.x + 3, dc.y + 5), dr, col(0, 0, 0, 60))
+            p.circleFilled(dc, dr, if (gc) col(214, 214, 226) else col(150, 170, 214))
+            p.circle(dc, dr * 0.72f, col(120, 136, 180), max(1f, dr * 0.04f))
+            p.circleFilled(dc, dr * 0.22f, col(110, 120, 160))
+            p.circleFilled(dc, dr * 0.09f, col(30, 28, 40))
+            sombraRect(c0, c1, cw * 0.04f, 80)
+            p.rectFilled(c0, c1, if (gc) col(52, 40, 92) else col(22, 42, 104), cw * 0.04f)
+            p.rectFilled(c0, V(c0.x + cw * 0.08f, c1.y), if (gc) col(36, 28, 66) else col(14, 28, 74), cw * 0.04f, ESQ_ARRIBA_IZQ or ESQ_ABAJO_IZQ)
+            p.rectFilled(V(c0.x + cw * 0.08f, c0.y), V(c1.x, c0.y + ch * 0.09f), if (gc) col(74, 60, 130) else col(36, 66, 150), cw * 0.04f, ESQ_ARRIBA_DER)
+            label(V(c0.x + cw * 0.12f, c0.y + ch * 0.12f), V(c1.x - cw * 0.05f, c1.y - ch * 0.05f), 0.14f)
+            p.rect(c0, c1, col(255, 255, 255, 46), cw * 0.04f, 1f)
         }
         "n64" -> {
             val cw = w * 0.70f

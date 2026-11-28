@@ -30,7 +30,7 @@ std::string Hex(unsigned rgb) {
 const char* B(bool v) { return v ? "true" : "false"; }
 // Forma del control o del cartucho de cada consola (la misma lista que Layout).
 const char* FormaDe(Layout l) {
-    static const char* formas[] = {"nes", "gameboy", "gba", "genesis", "snes", "playstation", "n64", "ds", "saturn", "dreamcast", "psp"};
+    static const char* formas[] = {"nes", "gameboy", "gba", "genesis", "snes", "playstation", "n64", "ds", "saturn", "dreamcast", "psp", "playstation2", "gamecube"};
     return formas[static_cast<int>(l)];
 }
 std::string F(double v) {

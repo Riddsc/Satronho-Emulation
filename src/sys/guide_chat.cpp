@@ -122,6 +122,8 @@ const SystemDef* MentionedSystem(const std::string& q) {
         std::initializer_list<const char*> words;
     };
     static const Alias aliases[] = {
+        {"cd2", {"cd2", "ps2", "playstation 2", "play station 2", "play 2", "satronho cd2"}},
+        {"cubo", {"cubo", "gamecube", "game cube", "gc", "wii", "dolphin", "satronho cubo"}},
         {"bolsillo_plus", {"bolsillo plus", "gba", "game boy advance", "gameboy advance", "advance"}},
         {"bolsillo", {"bolsillo", "game boy", "gameboy", "gb", "gbc", "game boy color"}},
         {"hexa", {"hexa", "snes", "super nintendo", "super famicom", "famicom"}},
