@@ -3,7 +3,7 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
-## Build 28 (28 nov): Satronho CD2 (PS2) y Satronho Cubo (GameCube/Wii)
+## Build 28 publicada (28 nov): Satronho CD2 (PS2) y Satronho Cubo (GameCube/Wii)
 
 Ridds pidió dos consolas nuevas con PS2 incluida (eligió Cubo como la segunda), PS2 también en el
 celular marcada «en prueba», y directo la oficial (sin APK de prueba). Va encima de la revisión
@@ -32,6 +32,8 @@ completa de la prueba 28 (sección de abajo): la build 28 oficial lleva las dos 
   `IconText` ahora parte en varias líneas.
 - **Falta probar** (pedírselo a Ridds): un juego de PS2 en PC y en el celular (con su BIOS), uno de
   GameCube y uno de Wii (mando y Nunchuk), y que la biblioteca ponga cada .iso en su consola.
+- Publicada como `build-28` (run 28): zip de Windows y APK con los 12 núcleos. Quedaron sobrando las
+  ramas `trabajo-28` y `trabajo-28b` (de prueba): Ridds decide si las borra desde GitHub.
 - Si buildbot deja de tener `pcsx2` o `dolphin` para Android, se compilan con el NDK (cmake) como
   melonDS; los pasos ya no tienen `continue-on-error` para que no salga una build sin esos núcleos.
 
