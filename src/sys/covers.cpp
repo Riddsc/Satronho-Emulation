@@ -35,6 +35,8 @@ std::string RepoFor(const std::string& system, const std::string& ext) {
     if (system == "cd") return "Sony - PlayStation";
     if (system == "sueno") return "Sega - Dreamcast";
     if (system == "portatil") return "Sony - PlayStation Portable";
+    if (system == "cd2") return "Sony - PlayStation 2";
+    if (system == "cubo") return ext == "wbfs" || ext == "wad" ? "Nintendo - Wii" : "Nintendo - GameCube";
     return "";
 }
 

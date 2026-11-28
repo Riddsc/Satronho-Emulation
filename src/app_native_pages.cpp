@@ -109,7 +109,7 @@ std::string App::NativeSettingsJson() {
         p.Section("Rebobinar");
         p.Toggle("rw", "Rebobinar", "Vuelve atrás en el tiempo (con el atajo del mando).", settings_.rewind, [this](bool v) { settings_.rewind = v; SaveConfig(); });
         if (settings_.rewind) {
-            p.Toggle("rwh", "También en las consolas pesadas", "PS1, DS, Saturn y 64. Usa más memoria y procesador.", settings_.rewind_heavy,
+            p.Toggle("rwh", "También en las consolas pesadas", "PS1, DS, Saturn y 64. Usa más memoria y procesador. CD2 y Cubo no rebobinan: sus estados pesan demasiado.", settings_.rewind_heavy,
                      [this](bool v) { settings_.rewind_heavy = v; SaveConfig(); });
             p.Slider("rws", "Cuánto se puede rebobinar", "Segundos hacia atrás como máximo.", static_cast<float>(settings_.rewind_seconds), 5, 60, 1,
                      "%.0f s", [this](float v) { settings_.rewind_seconds = static_cast<int>(v); SaveConfig(); });
@@ -333,7 +333,7 @@ std::string App::NativeSettingsJson() {
         p.Toggle("auto", "Buscar al abrir", "", settings_.auto_update, [this](bool v) { settings_.auto_update = v; SaveConfig(); });
         p.Action("github", "Ver en GitHub", "", "info", [this] { SDL_OpenURL(updater_.ReleaseUrl().c_str()); });
         p.Section("Créditos");
-        p.Info("Emuladores", "Nestopia UE, bsnes, Genesis Plus GX, mGBA, Beetle PSX HW, Mupen64Plus-Next, melonDS DS, Beetle Saturn, Flycast y PPSSPP, "
+        p.Info("Emuladores", "Nestopia UE, bsnes, Genesis Plus GX, mGBA, Beetle PSX HW, Mupen64Plus-Next, melonDS DS, Beetle Saturn, Flycast, PPSSPP, LRPS2 y Dolphin, "
                              "con sus licencias (GPL). Gracias a sus autores.", "chip");
         p.Info("Guías", "Samy, Troya, Ñoño y Juana son los perros de Ridds. MechaRidds es Ridds.", "patita");
     } else if (pg == "novedades") {
@@ -592,7 +592,7 @@ void App::NativePageControls(NPage& p) {
         add(b, n, "centro");
     }
     bs += "]";
-    static const char* formas[] = {"nes", "gameboy", "gba", "genesis", "snes", "playstation", "n64", "ds", "saturn", "dreamcast", "psp"};
+    static const char* formas[] = {"nes", "gameboy", "gba", "genesis", "snes", "playstation", "n64", "ds", "saturn", "dreamcast", "psp", "playstation2", "gamecube"};
     const int capturing = !input_.capture.hotkey && input_.capture.player == player && input_.capture.sys == sys->id ? input_.capture.button : -1;
     p.Raw("{\"tipo\":\"control\",\"forma\":" + Quote(formas[static_cast<int>(sys->layout)]) + ",\"apretados\":" + std::to_string(live) +
           ",\"capturando\":" + std::to_string(capturing) + ",\"consola\":" + Quote(Tr(sys->full)) + ",\"color\":" + Quote(HexColor(sys->color)) + ",\"botones\":" + bs +

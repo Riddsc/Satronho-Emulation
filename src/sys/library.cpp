@@ -126,22 +126,77 @@ fs::path FirstTrack(const fs::path& file, const std::string& ext) {
     return {};
 }
 
-// ¿El .chd es un GD-ROM (Dreamcast)? Su primera etiqueta de datos es «CHGD» en vez de «CHT2».
-bool ChdIsGdrom(const fs::path& file) {
+// Etiqueta de la primera pista de un .chd: «CHGD» (GD-ROM de Dreamcast), «CHT2»/«CHCD» (CD) o
+// «DVD » (DVD: PS2 o PSP). Vacía si no se pudo leer.
+std::string ChdTag(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     unsigned char h[64] = {};
     in.read(reinterpret_cast<char*>(h), sizeof h);
-    if (in.gcount() < 56 || std::memcmp(h, "MComprHD", 8) != 0) return false;
+    if (in.gcount() < 56 || std::memcmp(h, "MComprHD", 8) != 0) return {};
     const unsigned version = (h[12] << 24) | (h[13] << 16) | (h[14] << 8) | h[15];
     uint64_t meta = 0;
     const int at = version >= 5 ? 48 : version >= 3 ? 36 : -1; // dónde dice el CHD que empiezan sus datos
-    if (at < 0) return false;
+    if (at < 0) return {};
     for (int i = 0; i < 8; ++i) meta = (meta << 8) | h[at + i];
-    if (!meta) return false;
+    if (!meta) return {};
     in.seekg(static_cast<std::streamoff>(meta));
     char tag[4] = {};
     in.read(tag, 4);
-    return in.gcount() == 4 && std::memcmp(tag, "CHGD", 4) == 0;
+    return in.gcount() == 4 ? std::string(tag, 4) : std::string();
+}
+
+// Mira la cabecera de una imagen de disco y dice de qué consola es: GameCube/Wii (sus números
+// mágicos o los formatos comprimidos de Dolphin), PSP («PSP GAME» en el disco) o PS2 (su
+// SYSTEM.CNF arranca con «BOOT2»; el de PS1 dice «BOOT»). Lee imágenes de 2048 bytes por sector
+// (.iso) y pistas en bruto de 2352 (.bin). Devuelve el id o vacío si no lo reconoce.
+std::string SniffDisc(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return {};
+    unsigned char h[32] = {};
+    in.read(reinterpret_cast<char*>(h), sizeof h);
+    if (in.gcount() < 32) return {};
+    auto be32 = [&](int at) { return (uint32_t(h[at]) << 24) | (uint32_t(h[at + 1]) << 16) | (uint32_t(h[at + 2]) << 8) | h[at + 3]; };
+    if (be32(0x1C) == 0xC2339F3Du || be32(0x18) == 0x5D1C9EA3u) return "cubo"; // GameCube / Wii
+    if (std::memcmp(h, "WBFS", 4) == 0 || std::memcmp(h, "RVZ\x01", 4) == 0 || std::memcmp(h, "WIA\x01", 4) == 0 ||
+        (h[0] == 0x01 && h[1] == 0xC0 && h[2] == 0x0B && h[3] == 0xB1)) // GCZ
+        return "cubo";
+    // ¿Pista en bruto? (12 bytes de sincronía: 00 FF×10 00). Modo 1: datos desde el byte 16; modo 2: 24.
+    const bool raw = h[0] == 0 && h[11] == 0 && std::all_of(h + 1, h + 11, [](unsigned char c) { return c == 0xFF; });
+    const std::streamoff sector = raw ? 2352 : 2048, skip = raw ? (h[15] == 2 ? 24 : 16) : 0;
+    auto read = [&](uint32_t lba, unsigned char* out, size_t n) {
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(lba) * sector + skip);
+        in.read(reinterpret_cast<char*>(out), static_cast<std::streamsize>(n));
+        return static_cast<size_t>(in.gcount()) == n;
+    };
+    unsigned char pvd[2048];
+    if (!read(16, pvd, sizeof pvd) || std::memcmp(pvd + 1, "CD001", 5) != 0) return {};
+    const std::string sys_id(reinterpret_cast<char*>(pvd + 8), 32);
+    if (sys_id.rfind("PSP GAME", 0) == 0) return "portatil";
+    if (sys_id.rfind("PLAYSTATION", 0) != 0) return {};
+    // Directorio raíz (registro en el byte 156 del descriptor): se busca SYSTEM.CNF.
+    const uint8_t* root = pvd + 156;
+    const uint32_t root_lba = root[2] | (root[3] << 8) | (root[4] << 16) | (uint32_t(root[5]) << 24);
+    uint32_t root_len = root[10] | (root[11] << 8) | (root[12] << 16) | (uint32_t(root[13]) << 24);
+    root_len = std::min<uint32_t>(root_len, 8 * 2048);
+    for (uint32_t done = 0; done < root_len; done += 2048) {
+        unsigned char dir[2048];
+        if (!read(root_lba + done / 2048, dir, sizeof dir)) break;
+        for (size_t p = 0; p + 33 < sizeof dir;) {
+            const uint8_t len = dir[p];
+            if (len == 0) break;
+            const uint8_t nlen = dir[p + 32];
+            if (p + 33 + nlen <= sizeof dir && nlen >= 10 && std::memcmp(dir + p + 33, "SYSTEM.CNF", 10) == 0) {
+                const uint32_t lba = dir[p + 2] | (dir[p + 3] << 8) | (dir[p + 4] << 16) | (uint32_t(dir[p + 5]) << 24);
+                unsigned char cnf[64] = {};
+                if (!read(lba, cnf, sizeof cnf)) return {};
+                const std::string text(reinterpret_cast<char*>(cnf), sizeof cnf);
+                return text.find("BOOT2") != std::string::npos ? "cd2" : "cd";
+            }
+            p += len;
+        }
+    }
+    return {};
 }
 
 // ¿El .pbp es un juego de PSP? Los de PS1 traen su disco adentro («PSISOIMG» / «PSTITLEIMG»).
@@ -157,6 +212,11 @@ bool PbpIsPsp(const fs::path& file) {
     return !(std::memcmp(tag, "PSISOIMG", 8) == 0 || std::memcmp(tag, "PSTITLEIMG", 10) == 0);
 }
 
+// Formatos que solo usa Dolphin (GameCube y Wii).
+bool IsCuboExt(const std::string& ext) {
+    return ext == "gcm" || ext == "gcz" || ext == "rvz" || ext == "wbfs" || ext == "wia" || ext == "tgc" || ext == "dol" || ext == "wad";
+}
+
 // Para juegos de disco dentro de un .zip/.7z: solo se puede guiar por la extensión y el nombre.
 const SystemDef* DiscSystemByName(const std::string& path_lower, const std::string& ext) {
     auto has = [&](std::initializer_list<const char*> words) {
@@ -164,16 +224,21 @@ const SystemDef* DiscSystemByName(const std::string& path_lower, const std::stri
             if (path_lower.find(w) != std::string::npos) return true;
         return false;
     };
+    if (IsCuboExt(ext) || has({"gamecube", "game cube", "nintendo wii", "/wii/", "/gc/", "/ngc/", "cubo"})) return SystemById("cubo");
+    if (has({"ps2", "playstation 2", "cd2"}) || ext == "zso" || ext == "gz") return SystemById("cd2");
+    if (ext == "ciso") return SystemById("cubo");
     if (ext == "gdi" || ext == "cdi" || has({"dreamcast", "sueño", "sueno", "/dc/"})) return SystemById("sueno");
-    if (ext == "iso" || ext == "cso" || has({"psp", "portátil", "portatil"})) return SystemById("portatil");
+    if (ext == "iso" || ext == "cso" || ext == "elf" || has({"psp", "portátil", "portatil"})) return SystemById("portatil");
     if (has({"saturn", "anillo", "/ss/"})) return SystemById("anillo");
     return SystemById("cd");
 }
 
-// PlayStation, Saturn y Dreamcast usan las mismas extensiones de disco (y la PSP el .pbp):
-// se mira el disco y, si no alcanza, la carpeta o el nombre.
+// PlayStation, PS2, Saturn, Dreamcast, PSP y GameCube/Wii comparten extensiones de disco: se
+// mira el disco y, si no alcanza, la carpeta o el nombre.
 const SystemDef* DiscSystem(const fs::path& file, const std::string& ext) {
     const SystemDef* cd = SystemById("cd");
+    const SystemDef* cd2 = SystemById("cd2");
+    const SystemDef* cubo = SystemById("cubo");
     const SystemDef* saturn = SystemById("anillo");
     const SystemDef* dc = SystemById("sueno");
     const SystemDef* psp = SystemById("portatil");
@@ -183,22 +248,37 @@ const SystemDef* DiscSystem(const fs::path& file, const std::string& ext) {
             if (p.find(w) != std::string::npos) return true;
         return false;
     };
+    auto by_id = [](const std::string& id) { return id.empty() ? nullptr : SystemById(id); };
+    const bool named_ps2 = has({"ps2", "playstation 2", "cd2"});
+    const bool named_gc = has({"gamecube", "game cube", "nintendo wii", "/wii/", "\\wii\\", "/gc/", "\\gc\\", "/ngc/", "cubo"});
+    const bool named_psp = has({"psp", "portátil", "portatil"});
     if (ext == "gdi" || ext == "cdi") return dc;
+    if (IsCuboExt(ext)) return cubo;
     if (ext == "pbp") return psp && PbpIsPsp(file) ? psp : cd;
-    if (ext == "iso" || ext == "cso" || ext == "elf" || ext == "prx") return psp;
+    if (ext == "iso" || ext == "elf" || ext == "prx" || ext == "cso" || ext == "zso" || ext == "ciso" || ext == "gz") {
+        if (const SystemDef* s = ext == "iso" ? by_id(SniffDisc(file)) : nullptr) return s;
+        if (cd2 && (named_ps2 || ext == "zso" || ext == "gz")) return cd2;
+        if (cubo && (named_gc || ext == "ciso")) return cubo;
+        return psp;
+    }
     if (ext == "chd") {
-        if (dc && ChdIsGdrom(file)) return dc;
-        // El resto de CHD va comprimido; se guía por la carpeta o el nombre.
+        const std::string tag = ChdTag(file);
+        if (dc && tag == "CHGD") return dc;
+        // El resto de CHD va comprimido; se guía por el tipo (CD o DVD), la carpeta o el nombre.
         if (dc && has({"dreamcast", "sueño", "sueno", "/dc/", "\\dc\\"})) return dc;
-        if (psp && has({"psp", "portátil", "portatil"})) return psp;
+        if (psp && named_psp) return psp;
+        if (cd2 && (named_ps2 || tag == "DVD ")) return cd2;
         return saturn && has({"saturn", "anillo", "/ss/", "\\ss\\"}) ? saturn : cd;
     }
     const fs::path track = FirstTrack(file, ext);
     if (!track.empty()) {
         if (saturn && FileHas(track, "SEGA SEGASATURN", 64 * 1024)) return saturn;
         if (dc && FileHas(track, "SEGA SEGAKATANA", 64 * 1024)) return dc;
+        if (const SystemDef* s = by_id(SniffDisc(track))) return s;
     }
     if (dc && has({"dreamcast", "sueño", "sueno"})) return dc;
+    if (cd2 && named_ps2) return cd2;
+    if (cubo && ext == "m3u" && named_gc) return cubo;
     return cd;
 }
 

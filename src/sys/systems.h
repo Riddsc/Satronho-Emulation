@@ -9,7 +9,8 @@
 namespace Satronho {
 
 // Forma del control que se dibuja en Controles.
-enum class Layout { Nes, GameBoy, GameBoyAdvance, Genesis, Snes, PlayStation, N64, DS, Saturn, Dreamcast, Psp };
+// El orden importa: Android recibe el número (ver «formas» en app_native.cpp y app_native_pages.cpp).
+enum class Layout { Nes, GameBoy, GameBoyAdvance, Genesis, Snes, PlayStation, N64, DS, Saturn, Dreamcast, Psp, PlayStation2, GameCube };
 
 // Un archivo de BIOS que el núcleo puede usar (la persona pone el suyo; no se incluye).
 struct BiosFile {
@@ -55,10 +56,14 @@ struct SystemDef {
     bool gpu_cpu = true;       // también puede dibujar con el procesador (Dreamcast no)
     std::vector<BiosFile> bios; // BIOS que acepta (opcional salvo bios_required)
     bool bios_required = false;
+    // Carpeta (dentro de «sistema») donde el núcleo acepta la BIOS con cualquier nombre (PS2:
+    // «pcsx2/bios»). Cualquier archivo ahí con el tamaño de una de la lista cuenta como BIOS.
+    const char* bios_dir = "";
     const char* bios_note = ""; // qué cambia con la BIOS original
     // Valores por defecto de Satronho para opciones del núcleo.
     std::vector<std::pair<const char*, const char*>> core_defaults;
     bool external = false; // lo abre otra app de la familia (Satronho NX), no un núcleo del hub
+    bool preview = false;  // recién llegada en esta plataforma: se marca «en prueba»
 };
 
 const std::vector<SystemDef>& Systems();

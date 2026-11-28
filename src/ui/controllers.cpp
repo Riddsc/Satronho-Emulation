@@ -336,9 +336,15 @@ void DrawSnes(Ctx& c) {
 }
 
 // ---------------------------------------------------------------- PlayStation, mando con dos sticks (diseño 660 × 380)
-void DrawPlayStation(Ctx& c) {
+// `ps2`: el DualShock 2, negro y con los botones a juego (Satronho CD2).
+void DrawPlayStation(Ctx& c, bool ps2 = false) {
     ImDrawList* dl = c.dl;
-    const ImU32 shell = IM_COL32(190, 192, 201, 255), shell_dark = IM_COL32(160, 162, 173, 255), ink = IM_COL32(110, 112, 124, 255);
+    const ImU32 shell = ps2 ? IM_COL32(44, 45, 54, 255) : IM_COL32(190, 192, 201, 255);
+    const ImU32 shell_dark = ps2 ? IM_COL32(30, 31, 38, 255) : IM_COL32(160, 162, 173, 255);
+    const ImU32 ink = ps2 ? IM_COL32(150, 152, 168, 255) : IM_COL32(110, 112, 124, 255);
+    const ImU32 trig_back = ps2 ? IM_COL32(58, 60, 70, 255) : IM_COL32(140, 142, 154, 255);
+    const ImU32 trig_front = ps2 ? IM_COL32(74, 76, 88, 255) : IM_COL32(165, 167, 178, 255);
+    const ImU32 trig_ink = ps2 ? IM_COL32(190, 192, 206, 255) : IM_COL32(80, 82, 94, 255);
     auto pulse_ring = [&](int id, ImVec2 a, ImVec2 b, float r) {
         if (c.hovered == id || c.capturing == id)
             dl->AddRect({a.x - c.L(3), a.y - c.L(3)}, {b.x + c.L(3), b.y + c.L(3)},
@@ -350,12 +356,12 @@ void DrawPlayStation(Ctx& c) {
         const ImVec2 a = c.P(x0, y0), b = c.P(x1, y1);
         dl->AddRectFilled(a, b, c.Down(id) ? U32(Color::Gold) : col, c.L(12), ImDrawFlags_RoundTop);
         pulse_ring(id, a, b, 12);
-        c.Text(t, (x0 + x1) * 0.5f, y0 + 13, 13, c.Down(id) ? IM_COL32(60, 40, 0, 255) : IM_COL32(80, 82, 94, 255));
+        c.Text(t, (x0 + x1) * 0.5f, y0 + 13, 13, c.Down(id) ? IM_COL32(60, 40, 0, 255) : trig_ink);
     };
-    trigger(RETRO_DEVICE_ID_JOYPAD_L2, 100, 230, 0, 52, "L2", IM_COL32(140, 142, 154, 255));
-    trigger(RETRO_DEVICE_ID_JOYPAD_R2, 430, 560, 0, 52, "R2", IM_COL32(140, 142, 154, 255));
-    trigger(RETRO_DEVICE_ID_JOYPAD_L, 104, 226, 30, 80, "L1", IM_COL32(165, 167, 178, 255));
-    trigger(RETRO_DEVICE_ID_JOYPAD_R, 434, 556, 30, 80, "R1", IM_COL32(165, 167, 178, 255));
+    trigger(RETRO_DEVICE_ID_JOYPAD_L2, 100, 230, 0, 52, "L2", trig_back);
+    trigger(RETRO_DEVICE_ID_JOYPAD_R2, 430, 560, 0, 52, "R2", trig_back);
+    trigger(RETRO_DEVICE_ID_JOYPAD_L, 104, 226, 30, 80, "L1", trig_front);
+    trigger(RETRO_DEVICE_ID_JOYPAD_R, 434, 556, 30, 80, "R1", trig_front);
     // Cuerpo: centro y dos agarraderas que bajan.
     auto body = [&](float dx, float dy, ImU32 col) {
         dl->AddRectFilled(c.P(120 + dx, 62 + dy), c.P(540 + dx, 250 + dy), col, c.L(60));
@@ -371,11 +377,12 @@ void DrawPlayStation(Ctx& c) {
     body(0, 0, shell);
     // Cruceta en su hueco redondo.
     dl->AddCircleFilled(c.P(150, 160), c.L(66), shell_dark, 48);
-    DPad(c, 150, 160, 104, IM_COL32(205, 207, 215, 255), IM_COL32(150, 152, 163, 255));
+    if (ps2) DPad(c, 150, 160, 104, IM_COL32(70, 72, 84, 255), IM_COL32(110, 112, 126, 255));
+    else DPad(c, 150, 160, 104, IM_COL32(205, 207, 215, 255), IM_COL32(150, 152, 163, 255));
     // Select y Start.
     auto small = [&](int id, float x, const char* t, bool tri) {
         c.Hit(id, x, 150, 24);
-        const ImU32 col = c.Down(id) ? U32(Color::Gold) : IM_COL32(96, 98, 110, 255);
+        const ImU32 col = c.Down(id) ? U32(Color::Gold) : ps2 ? IM_COL32(120, 122, 136, 255) : IM_COL32(96, 98, 110, 255);
         if (tri) dl->AddTriangleFilled(c.P(x - 16, 141), c.P(x - 16, 159), c.P(x + 16, 150), col);
         else dl->AddRectFilled(c.P(x - 16, 143), c.P(x + 16, 157), col, c.L(3));
         if (c.hovered == id || c.capturing == id)
@@ -384,6 +391,12 @@ void DrawPlayStation(Ctx& c) {
     };
     small(RETRO_DEVICE_ID_JOYPAD_SELECT, 290, "SELECT", false);
     small(RETRO_DEVICE_ID_JOYPAD_START, 370, "START", true);
+    if (ps2) {
+        // Botón ANALOG con su luz roja, como en el DualShock 2.
+        dl->AddCircleFilled(c.P(330, 214), c.L(9), IM_COL32(24, 24, 30, 255), 20);
+        dl->AddCircleFilled(c.P(330, 196), c.L(4), IM_COL32(240, 70, 80, 255), 12);
+        c.Text("ANALOG", 330, 234, 9, ink);
+    }
     // Botones de acción con sus figuras de colores.
     dl->AddCircleFilled(c.P(510, 160), c.L(84), shell_dark, 48);
     const ImU32 btn = IM_COL32(58, 58, 66, 255), btn_hi = IM_COL32(84, 84, 94, 255);
@@ -421,7 +434,7 @@ void DrawPlayStation(Ctx& c) {
         const int id = side ? RETRO_DEVICE_ID_JOYPAD_R3 : RETRO_DEVICE_ID_JOYPAD_L3;
         const float x = side ? 420 : 240, y = 250;
         c.Hit(id, x, y, 40);
-        dl->AddCircleFilled(c.P(x, y), c.L(44), IM_COL32(70, 72, 82, 255), 40);
+        dl->AddCircleFilled(c.P(x, y), c.L(44), ps2 ? IM_COL32(26, 27, 33, 255) : IM_COL32(70, 72, 82, 255), 40);
         // La palanca se mueve con la del mando real.
         const float sx = c.mini ? 0 : g_sticks[side * 2] * 11, sy = c.mini ? 0 : g_sticks[side * 2 + 1] * 11;
         const bool moved = sx * sx + sy * sy > 9;
@@ -736,6 +749,69 @@ void DrawPsp(Ctx& c) {
     c.Text("START", 456, 274, 9, IM_COL32(70, 72, 86, 255));
 }
 
+// ---------------------------------------------------------------- GameCube (diseño 640 × 420)
+// Mando morado: palanca arriba a la izquierda, cruceta chica abajo, A grande y verde rodeada de B
+// (rojo), X e Y (en forma de riñón), palanca C amarilla abajo a la derecha, gatillos L y R atrás y Z
+// sobre el R. En el RetroPad: A, B, X, Y iguales, L = L2, R = R2 y Z = R.
+void DrawGameCube(Ctx& c) {
+    ImDrawList* dl = c.dl;
+    const ImU32 shell = IM_COL32(104, 88, 196, 255), shell_dark = IM_COL32(80, 66, 164, 255), ink = IM_COL32(206, 200, 240, 255);
+    auto trigger = [&](int id, bool right) {
+        const float x0 = right ? 420 : 90, x1 = right ? 550 : 220;
+        c.Hit(id, (x0 + x1) * 0.5f, 34, 40);
+        dl->AddRectFilled(c.P(x0, 8), c.P(x1, 74), c.Down(id) ? U32(Color::Gold) : IM_COL32(170, 162, 214, 255), c.L(26), ImDrawFlags_RoundTop);
+        if (c.hovered == id || c.capturing == id)
+            dl->AddRect(c.P(x0 - 3, 5), c.P(x1 + 3, 56), U32(Color::Accent, c.capturing == id ? 0.4f + 0.6f * c.pulse : 0.9f), c.L(22), c.L(2.5f));
+        c.Text(right ? "R" : "L", (x0 + x1) * 0.5f, 30, 15, c.Down(id) ? IM_COL32(60, 40, 0, 255) : IM_COL32(70, 60, 130, 255));
+    };
+    trigger(RETRO_DEVICE_ID_JOYPAD_L2, false);
+    trigger(RETRO_DEVICE_ID_JOYPAD_R2, true);
+    // Z: botón alargado delante del R.
+    {
+        const int id = RETRO_DEVICE_ID_JOYPAD_R;
+        c.Hit(id, 485, 70, 30);
+        const ImVec2 a = c.P(440, 56), b = c.P(530, 82);
+        dl->AddRectFilled(a, b, c.Down(id) ? U32(Color::Gold) : IM_COL32(120, 90, 230, 255), c.L(12));
+        if (c.hovered == id || c.capturing == id)
+            dl->AddRect({a.x - c.L(3), a.y - c.L(3)}, {b.x + c.L(3), b.y + c.L(3)}, U32(Color::Accent, c.capturing == id ? 0.4f + 0.6f * c.pulse : 0.9f), c.L(14), c.L(2.5f));
+        c.Text("Z", 485, 69, 13, c.Down(id) ? IM_COL32(60, 40, 0, 255) : IM_COL32(236, 230, 255, 255));
+    }
+    // Cuerpo: parte de arriba ancha y dos agarraderas redondas.
+    auto body = [&](float dx, float dy, ImU32 col) {
+        dl->AddRectFilled(c.P(60 + dx, 70 + dy), c.P(580 + dx, 250 + dy), col, c.L(86));
+        for (int side = 0; side < 2; ++side) {
+            const float x0 = side ? 470 : 170, x1 = side ? 510 : 130;
+            for (int i = 0; i <= 10; ++i) {
+                const float t = i / 10.0f;
+                dl->AddCircleFilled(c.P(x0 + (x1 - x0) * t + dx, 190 + 150 * t + dy), c.L(104 - 42 * t), col, 40);
+            }
+        }
+    };
+    body(5, 10, IM_COL32(0, 0, 0, 80));
+    body(0, 0, shell);
+    // Palanca (con su hueco octagonal) y cruceta.
+    dl->AddCircleFilled(c.P(160, 150), c.L(58), shell_dark, 8);
+    Stick(c, -1, 160, 150, 50, 34, 0, IM_COL32(140, 138, 160, 255), IM_COL32(176, 174, 194, 255));
+    DPad(c, 236, 262, 74, IM_COL32(150, 146, 176, 255), IM_COL32(110, 106, 140, 255));
+    // Start al centro.
+    RoundButton(c, RETRO_DEVICE_ID_JOYPAD_START, 320, 160, 13, IM_COL32(170, 166, 196, 255), IM_COL32(200, 196, 222, 255));
+    c.Text("START", 320, 188, 10, ink);
+    // A grande y verde; B rojo abajo a la izquierda; X a la derecha e Y arriba, en forma de riñón.
+    dl->AddCircleFilled(c.P(480, 160), c.L(70), shell_dark, 48);
+    RoundButton(c, RETRO_DEVICE_ID_JOYPAD_A, 480, 160, 34, IM_COL32(46, 168, 90, 255), IM_COL32(96, 204, 134, 255));
+    ButtonLetter(c, RETRO_DEVICE_ID_JOYPAD_A, "A", 480, 160, 22, IM_COL32(255, 255, 255, 230));
+    RoundButton(c, RETRO_DEVICE_ID_JOYPAD_B, 418, 204, 19, IM_COL32(216, 56, 63, 255), IM_COL32(240, 110, 116, 255));
+    ButtonLetter(c, RETRO_DEVICE_ID_JOYPAD_B, "B", 418, 204, 14, IM_COL32(255, 255, 255, 230));
+    PillButton(c, RETRO_DEVICE_ID_JOYPAD_X, 536, 150, 44, 22, 80, IM_COL32(212, 211, 222, 255));
+    ButtonLetter(c, RETRO_DEVICE_ID_JOYPAD_X, "X", 536, 150, 13, IM_COL32(70, 64, 100, 255));
+    PillButton(c, RETRO_DEVICE_ID_JOYPAD_Y, 474, 104, 44, 22, -12, IM_COL32(212, 211, 222, 255));
+    ButtonLetter(c, RETRO_DEVICE_ID_JOYPAD_Y, "Y", 474, 104, 13, IM_COL32(70, 64, 100, 255));
+    // Palanca C amarilla (la derecha del mando).
+    dl->AddCircleFilled(c.P(404, 268), c.L(42), shell_dark, 8);
+    Stick(c, -1, 404, 268, 36, 22, 1, IM_COL32(196, 160, 30, 255), IM_COL32(242, 200, 46, 255));
+    c.Text("C", 404, 268, 12, IM_COL32(110, 80, 0, 255));
+}
+
 struct Design {
     float w, h;
 };
@@ -751,6 +827,8 @@ Design DesignOf(Layout l) {
     case Layout::Saturn: return {640, 340};
     case Layout::Dreamcast: return {600, 440};
     case Layout::Psp: return {700, 300};
+    case Layout::PlayStation2: return {660, 390};
+    case Layout::GameCube: return {640, 420};
     default: return {692, 318};
     }
 }
@@ -785,6 +863,8 @@ int DrawController(ImDrawList* dl, Layout layout, ImVec2 pos, ImVec2 size, uint1
     case Layout::Saturn: DrawSaturn(c); break;
     case Layout::Dreamcast: DrawDreamcast(c); break;
     case Layout::Psp: DrawPsp(c); break;
+    case Layout::PlayStation2: DrawPlayStation(c, true); break;
+    case Layout::GameCube: DrawGameCube(c); break;
     default: DrawNes(c); break;
     }
     return c.hovered;
@@ -810,6 +890,8 @@ void DrawControllerMini(ImDrawList* dl, Layout layout, ImVec2 center, float widt
     case Layout::Saturn: DrawSaturn(c); break;
     case Layout::Dreamcast: DrawDreamcast(c); break;
     case Layout::Psp: DrawPsp(c); break;
+    case Layout::PlayStation2: DrawPlayStation(c, true); break;
+    case Layout::GameCube: DrawGameCube(c); break;
     default: DrawNes(c); break;
     }
     if (alpha < 1.0f) {

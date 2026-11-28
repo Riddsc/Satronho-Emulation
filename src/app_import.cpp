@@ -609,8 +609,9 @@ void App::ImportWorker() {
         for (const auto& en : entries) {
             unpacked += en.size;
             const std::string e2 = Lower(en.name.substr(en.name.find_last_of('.') == std::string::npos ? en.name.size() : en.name.find_last_of('.') + 1));
+            const SystemDef* d2 = e2 == "bin" ? nullptr : SystemForExtension(e2);
             if (e2 == "cue" || e2 == "chd" || e2 == "m3u" || e2 == "pbp" || e2 == "ccd" || e2 == "iso" || e2 == "cso" || e2 == "gdi" ||
-                e2 == "cdi")
+                e2 == "cdi" || (d2 && d2->disc))
                 ++discs;
             else if (e2 != "bin" && SystemForExtension(e2)) {
                 ++games;

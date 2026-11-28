@@ -1033,6 +1033,19 @@ std::vector<std::string> App::BiosFound(const SystemDef& sys) const {
     std::error_code ec;
     for (const auto& b : sys.bios)
         if (fs::exists(Paths::System() / b.name, ec) || fs::exists(Paths::System() / "melonDS DS" / b.name, ec)) out.push_back(b.name);
+    // PS2: el núcleo acepta cualquier nombre dentro de su carpeta; vale todo archivo con el tamaño de una BIOS.
+    if (*sys.bios_dir && fs::is_directory(Paths::System() / sys.bios_dir, ec)) {
+        for (const auto& e : fs::directory_iterator(Paths::System() / sys.bios_dir, ec)) {
+            if (!e.is_regular_file(ec)) continue;
+            const auto size = e.file_size(ec);
+            const std::string rel = std::string(sys.bios_dir) + "/" + Paths::ToUtf8(e.path().filename());
+            for (const auto& b : sys.bios)
+                if (b.size == size && std::find(out.begin(), out.end(), rel) == out.end()) {
+                    out.push_back(rel);
+                    break;
+                }
+        }
+    }
     return out;
 }
 
@@ -1390,8 +1403,18 @@ bool App::StartGame(const fs::path& rom) {
         Toast(err, GuideId::MechaRidds, 6);
         return false;
     }
-    if (jugadores > 2 && (sys->id == "octa" || sys->id == "hexa" || sys->id == "cd" || sys->id == "anillo" || sys->id == "n64" || sys->id == "sueno"))
+    if (jugadores > 2 && (sys->id == "octa" || sys->id == "hexa" || sys->id == "cd" || sys->id == "cd2" || sys->id == "anillo" ||
+                          sys->id == "n64" || sys->id == "sueno" || sys->id == "cubo"))
         Toast(TrFmt("%d jugadores listos. Cada uno en su puesto; si un mando se va, vuelve a su lugar al reconectarlo.", jugadores), GuideId::Samy, 5);
+    if (sys->preview) {
+        // Consola recién llegada a esta plataforma (PS2 en el celular): se avisa una vez por sesión.
+        static bool told = false;
+        if (!told) {
+            told = true;
+            Toast(sys->full + Tr(" está en prueba en el celular: algunos juegos pueden ir lentos o no abrir. Si pasa, mándame el registro "
+                                 "desde Ajustes » Rendimiento » «Enviar el registro»."), GuideId::Nono, 8);
+        }
+    }
     if (sys->id == "cd" && BiosFound(*sys).empty() && !bios_hint_shown_) {
         bios_hint_shown_ = true;
         Toast("Sin BIOS de PlayStation uso OpenBIOS, que es libre. Si un juego falla, agrega la tuya en Ajustes » Núcleo » CD.",
@@ -1518,7 +1541,11 @@ void App::SetMenuOpen(bool open) {
     }
 }
 
-bool App::RewindActive() const { return settings_.rewind && (!sys_->Heavy() || settings_.rewind_heavy); }
+bool App::RewindActive() const {
+    // PS2 y GameCube/Wii: cada estado pesa decenas de MB; guardarlo a cada rato frenaría el juego.
+    if (sys_->id == "cd2" || sys_->id == "cubo") return false;
+    return settings_.rewind && (!sys_->Heavy() || settings_.rewind_heavy);
+}
 
 void App::EmulateTick(double dt) {
     // «Continuar» desde la biblioteca: se carga la ranura automática antes del primer cuadro (si

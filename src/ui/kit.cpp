@@ -556,7 +556,11 @@ void IconText(Icon icon, const char* text, ImU32 color) {
     ImGui::Dummy({sz, sz});
     ImGui::SameLine(0, S(8));
     ImGui::PushStyleColor(ImGuiCol_Text, color);
+    // Si no cabe en una línea, baja a la siguiente (antes se cortaba al borde, como la lista de
+    // núcleos que faltan).
+    ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(text);
+    ImGui::PopTextWrapPos();
     ImGui::PopStyleColor();
 }
 
@@ -1116,6 +1120,28 @@ void DrawCartridge(ImDrawList* dl, ImVec2 p0, ImVec2 p1, unsigned hue, const std
         dl->AddRectFilled(c0, {c0.x + cw * 0.07f, c1.y}, IM_COL32(24, 24, 32, 255), cw * 0.03f, ImDrawFlags_RoundLeft);
         draw_label({c0.x + cw * 0.1f, c0.y + ch * 0.05f}, {c1.x - cw * 0.04f, c1.y - ch * 0.05f}, 0.16f);
         dl->AddRect(c0, c1, IM_COL32(255, 255, 255, 40), cw * 0.03f, 1.0f);
+    } else if (layout == Layout::PlayStation2 || layout == Layout::GameCube) {
+        // Caja de DVD: alta y angosta, de plástico (azul en PS2, morada en Cubo) con el disco que asoma.
+        const bool gc = layout == Layout::GameCube;
+        const float ch = std::min(h * 0.80f, w * 0.86f), cw = ch * (gc ? 0.72f : 0.70f);
+        const ImVec2 c0(p0.x + (w - cw) * 0.5f - w * 0.05f, p0.y + (h - ch) * 0.55f - lift), c1(c0.x + cw, c0.y + ch);
+        const ImVec2 dc(c1.x + cw * 0.02f, c0.y + ch * 0.30f);
+        const float dr = cw * (gc ? 0.30f : 0.42f); // el mini disco de GameCube es más chico
+        dl->AddCircleFilled({dc.x + 3, dc.y + 5}, dr, IM_COL32(0, 0, 0, 60), 48);
+        dl->AddCircleFilled(dc, dr, gc ? IM_COL32(214, 214, 226, 255) : IM_COL32(150, 170, 214, 255), 48);
+        dl->AddCircle(dc, dr * 0.72f, IM_COL32(120, 136, 180, 255), 48, std::max(1.0f, dr * 0.04f));
+        dl->AddCircleFilled(dc, dr * 0.22f, IM_COL32(110, 120, 160, 255), 32);
+        dl->AddCircleFilled(dc, dr * 0.09f, IM_COL32(30, 28, 40, 255), 16);
+        const ImU32 plastic = gc ? IM_COL32(52, 40, 92, 255) : IM_COL32(22, 42, 104, 255);
+        const ImU32 spine = gc ? IM_COL32(36, 28, 66, 255) : IM_COL32(14, 28, 74, 255);
+        dl->AddRectFilled({c0.x + 3, c0.y + 6}, {c1.x + 3, c1.y + 6}, IM_COL32(0, 0, 0, 80), cw * 0.04f);
+        dl->AddRectFilled(c0, c1, plastic, cw * 0.04f);
+        dl->AddRectFilled(c0, {c0.x + cw * 0.08f, c1.y}, spine, cw * 0.04f, ImDrawFlags_RoundLeft);
+        // Franja de arriba con el nombre Satronho de la consola (como la de la caja original).
+        dl->AddRectFilled({c0.x + cw * 0.08f, c0.y}, {c1.x, c0.y + ch * 0.09f}, gc ? IM_COL32(74, 60, 130, 255) : IM_COL32(36, 66, 150, 255),
+                          cw * 0.04f, ImDrawFlags_RoundTopRight);
+        draw_label({c0.x + cw * 0.12f, c0.y + ch * 0.12f}, {c1.x - cw * 0.05f, c1.y - ch * 0.05f}, 0.14f);
+        dl->AddRect(c0, c1, IM_COL32(255, 255, 255, 46), cw * 0.04f, 1.0f);
     } else if (layout == Layout::N64) {
         // Cartucho gris ancho, con el borde de arriba redondeado y estrías a los lados.
         const float cw = w * 0.70f, ch = cw * 0.80f;

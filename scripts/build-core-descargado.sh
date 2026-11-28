@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Núcleos que no se compilan aquí porque tardan demasiado (Flycast y PPSSPP): se bajan ya hechos de
-# la página oficial de libretro (versión nocturna) y se les pone el nombre que usa la app.
+# Núcleos que no se compilan aquí porque tardan demasiado (Flycast, PPSSPP, LRPS2 y Dolphin): se bajan
+# ya hechos de la página oficial de libretro (versión nocturna) y se les pone el nombre que usa la app.
 # Uso: scripts/build-core-descargado.sh <núcleo> <windows|android> <carpeta_de_salida>
-# Núcleos: flycast (Satronho Sueño) y ppsspp (Satronho Portátil). Las dos son GPL-2.0 (licencias en licencias/).
+# Núcleos: flycast (Satronho Sueño), ppsspp (Satronho Portátil), pcsx2 (LRPS2, Satronho CD2) y dolphin
+# (Satronho Cubo). Flycast, PPSSPP y Dolphin son GPL-2.0 o posterior; LRPS2 es GPL-3.0 (licencias en licencias/).
 set -euo pipefail
 CORE="${1:?núcleo}"
 OS="${2:?windows o android}"
@@ -15,7 +16,7 @@ case "$OS" in
   android) URL="$BOT/android/latest/arm64-v8a/${CORE}_libretro_android.so.zip"; FILE="${CORE}_libretro_android.so"; NAME="lib${CORE}_libretro_android.so" ;;
   *) echo "Sistema desconocido: $OS"; exit 1 ;;
 esac
-case "$CORE" in flycast|ppsspp) ;; *) echo "Núcleo desconocido: $CORE"; exit 1 ;; esac
+case "$CORE" in flycast|ppsspp|pcsx2|dolphin) ;; *) echo "Núcleo desconocido: $CORE"; exit 1 ;; esac
 
 curl -sSfL --retry 3 -o "$WORK/core.zip" "$URL"
 unzip -q -o "$WORK/core.zip" -d "$WORK/x"

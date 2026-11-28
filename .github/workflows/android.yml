@@ -106,15 +106,23 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
         run: scripts/build-core-descargado.sh ppsspp android build-android-cores/arm64-v8a
+      - name: Núcleo de PlayStation 2 (LRPS2, ya hecho)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/build-core-descargado.sh pcsx2 android build-android-cores/arm64-v8a
+      - name: Núcleo de GameCube y Wii (Dolphin, ya hecho)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/build-core-descargado.sh dolphin android build-android-cores/arm64-v8a
       - name: Archivos de sistema de la PSP
         run: scripts/ppsspp-assets.sh assets/system/PPSSPP
+      - name: Archivos de sistema de GameCube y Wii
+        run: scripts/dolphin-sys.sh assets/system/dolphin-emu/Sys
 
       - name: Núcleos listos
         id: cores-ok
         run: |
           ls -la build-android-cores/arm64-v8a || true
           faltan=""
-          for c in nestopia mgba genesis_plus_gx bsnes mednafen_psx_hw mupen64plus_next melondsds mednafen_saturn flycast ppsspp; do
+          for c in nestopia mgba genesis_plus_gx bsnes mednafen_psx_hw mupen64plus_next melondsds mednafen_saturn flycast ppsspp pcsx2 dolphin; do
             [ -s "build-android-cores/arm64-v8a/lib${c}_libretro_android.so" ] || faltan="$faltan $c"
           done
           if [ -n "$faltan" ]; then

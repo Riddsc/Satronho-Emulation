@@ -2,9 +2,37 @@
   "builds": [
     {
       "version": "Esta build",
-      "fecha": "27 de noviembre de 2026",
-      "titulo": "Arreglos: tus juegos, partidas y portadas se mueven sin perder nada",
+      "fecha": "28 de noviembre de 2026",
+      "titulo": "Llegan Satronho CD2 (PS2) y Satronho Cubo (GameCube y Wii), y tus juegos se mueven sin perder nada",
       "cambios": [
+        {
+          "tipo": "nuevo",
+          "texto": "Satronho CD2 · para juegos de PlayStation 2. Funciona con tu BIOS de PS2 (agrégala en Ajustes » Núcleo » CD2 o en la carpeta «BIOS» de Satronho Games), dibuja con la tarjeta gráfica hasta 8× y trae parches de pantalla ancha para muchos juegos. En el celular llega marcada «en prueba»: cuéntanos cómo te va."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Satronho Cubo · para juegos de GameCube y Wii, con Dolphin. Abre .iso, .rvz, .gcz, .wbfs y más, sube la imagen hasta 4K y prepara los efectos sin tirones. Los juegos de Wii se juegan con el Wiimote y el Nunchuk en tu mando."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Cada consola nueva con su estilo: el DualShock 2 negro y el mando morado de la GameCube dibujados en Controles y en el control en pantalla, con sus colores de botones, y portadas en caja de DVD con el disco asomando."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "La biblioteca reconoce sola de qué consola es cada disco: mira por dentro los .iso para saber si son de PS2, PSP, GameCube o Wii, y los .bin/.cue de PS2 aunque compartan formato con los de PS1."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Ñoño revisa también la PS2 y la GameCube en tu equipo y te dice cómo van a ir, y la resolución automática del celular tiene topes para cada una."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "Textos en inglés, francés, portugués e italiano que salían en español: las notas de BIOS de cada consola, las opciones de imagen nuevas, la conversión a .chd y la bienvenida (ya no dice «y» en medio del inglés)."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "El aviso de núcleos que faltan ya no se corta al borde de la ventana: baja a otra línea."
+        },
         {
           "tipo": "arreglo",
           "texto": "Ordenar en Satronho Games ya no pierde «Continuar» ni los estados guardados: se van con su juego."

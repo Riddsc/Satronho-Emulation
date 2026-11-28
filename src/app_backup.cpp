@@ -120,10 +120,13 @@ std::string CoreId(const SystemDef& s) {
     return at == std::string::npos ? f : f.substr(0, at);
 }
 
-// Lo que es de toda la consola y no de un juego: las tarjetas de PSP y las VMU de Sueño.
+// Lo que es de toda la consola y no de un juego: las tarjetas de PSP y PS2, las VMU de Sueño y lo de Dolphin.
 bool IsConsoleWide(const std::string& sys, const std::string& rel_lower) {
     if (sys == "portatil") return rel_lower.rfind("psp/", 0) == 0;
     if (sys == "sueno") return rel_lower.rfind("vmu_save", 0) == 0;
+    // PS2: las tarjetas de memoria compartidas (.ps2). GameCube/Wii: la carpeta «User» de Dolphin.
+    if (sys == "cd2") return rel_lower.size() > 4 && rel_lower.compare(rel_lower.size() - 4, 4, ".ps2") == 0;
+    if (sys == "cubo") return rel_lower.rfind("user/", 0) == 0;
     return false;
 }
 
