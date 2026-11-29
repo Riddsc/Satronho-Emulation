@@ -3577,9 +3577,16 @@ void App::QaScrollTest() {
     ImGuiWindow* w = ImGui::GetCurrentWindow();
     const int wanted = qa_.count("frames") ? std::atoi(qa_["frames"].c_str()) : 30;
     const int start = wanted / 3;
-    if (qa_frames_ < start) return;
+    // Primera vuelta: se recorre la página entera, de a una pantalla, para que todo se mida una vez
+    // (los textos que no se habían visto se miden al verlos y la página crece un poco, y eso es
+    // normal). La prueba de verdad empieza después, desde arriba.
+    if (qa_frames_ < start) {
+        if (qa_frames_ > 2) ImGui::SetScrollY(w, w->Scroll.y + w->Size.y * 0.8f);
+        return;
+    }
     if (qa_frames_ == start) {
         qa_scroll_ref_ = w->ScrollMax.y;
+        ImGui::SetScrollY(w, 0.0f);
         return;
     }
     if (qa_frames_ == (start + wanted - 3) / 2) qa_scroll_mid_ = w->ScrollMax.y;
