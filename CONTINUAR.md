@@ -3,6 +3,18 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 31 (29 nov): Mega abre otra vez en el celular
+
+- Los juegos de Mega se cerraban al abrirlos en Android desde la build 28 (registro de Ridds en un
+  Xiaomi con MT6899: se corta en `jugar|…`, «error en C++»). Reproducido en Linux con Genesis Plus GX
+  (el núcleo de Mega en Android) y una ROM mínima: `CoreHost::Environment` copiaba el dato de
+  `SET_DISK_CONTROL_EXT_INTERFACE`, y GPGX lo manda vacío (NULL) con los cartuchos. Ahora un dato vacío
+  borra el cambio de disco. Además, las órdenes que siempre traen dato (formato de píxel, geometría,
+  AV, HW render, opciones…) se rechazan con un aviso en el registro si llegan vacías.
+- En Android el registro se guarda como mucho una vez por segundo: un cierre de golpe pierde lo
+  último. Idea pendiente: guardar el registro y la pila al recibir la señal del cierre, como en Windows.
+- QA nuevo: `sin_avisos=1` (capturas sin avisos encima).
+
 ## Build 30 (29 nov): imagen más nítida y BIOS de todas las consolas con un .zip
 
 Ridds pidió que todo se vea nítido (a 2K «se dibuja o se reescala mal»), que estirar no se vea mal, y que

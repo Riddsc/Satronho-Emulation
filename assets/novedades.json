@@ -3,6 +3,21 @@
     {
       "version": "Esta build",
       "fecha": "29 de noviembre de 2026",
+      "titulo": "Los juegos de Mega vuelven a abrir en el celular",
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "texto": "Satronho Mega en el celular: los juegos se cerraban al abrirlos desde la build 28. El núcleo avisa «este cartucho no tiene discos» con un dato vacío, y la app lo leía igual. Ahora lo entiende y el juego abre."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Más protección: si cualquier núcleo manda una orden sin el dato que necesita, la app la ignora y lo anota en el registro, en vez de cerrarse."
+        }
+      ]
+    },
+    {
+      "version": "Build 30",
+      "fecha": "29 de noviembre de 2026",
       "titulo": "Imagen más nítida en pantallas 2K y 4K, y todas tus BIOS en su lugar con un solo .zip",
       "cambios": [
         {

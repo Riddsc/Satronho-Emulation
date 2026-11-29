@@ -658,6 +658,24 @@ void CoreHost::SetCoreOptionsV2(const retro_core_options_v2* us, const retro_cor
 // ---------------------------------------------------------------- entorno
 
 bool CoreHost::Environment(unsigned cmd, void* data) {
+    // Órdenes que siempre traen un dato: si un núcleo manda uno vacío se rechaza la orden en vez de
+    // leerlo y cerrar la app (build 31; el cierre de Mega venía de un dato vacío en los discos).
+    if (!data) {
+        switch (Cmd(cmd)) {
+        case Cmd(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT):
+        case Cmd(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME):
+        case Cmd(RETRO_ENVIRONMENT_SET_GEOMETRY):
+        case Cmd(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO):
+        case Cmd(RETRO_ENVIRONMENT_SET_HW_RENDER):
+        case Cmd(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL):
+        case Cmd(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL):
+        case Cmd(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY):
+        case Cmd(RETRO_ENVIRONMENT_SET_VARIABLE):
+            Log::Warn("El núcleo mandó la orden %u sin dato: se ignora", cmd);
+            return false;
+        default: break;
+        }
+    }
     switch (Cmd(cmd)) {
     case Cmd(RETRO_ENVIRONMENT_GET_CAN_DUPE):
         *static_cast<bool*>(data) = true;
@@ -844,16 +862,19 @@ bool CoreHost::Environment(unsigned cmd, void* data) {
     case Cmd(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION):
         *static_cast<unsigned*>(data) = 1;
         return true;
+    // Un núcleo puede mandar un dato vacío para decir «este juego no tiene discos» (Genesis Plus GX
+    // lo hace con los cartuchos de Mega): se borra el cambio de disco en vez de leerlo.
     case Cmd(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE): {
         const auto* cb = static_cast<const retro_disk_control_callback*>(data);
         disk_ = {};
-        std::memcpy(&disk_, cb, sizeof *cb); // los primeros campos son los mismos
-        has_disk_ = true;
+        has_disk_ = cb != nullptr;
+        if (cb) std::memcpy(&disk_, cb, sizeof *cb); // los primeros campos son los mismos
         return true;
     }
     case Cmd(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE):
-        disk_ = *static_cast<const retro_disk_control_ext_callback*>(data);
-        has_disk_ = true;
+        disk_ = {};
+        has_disk_ = data != nullptr;
+        if (data) disk_ = *static_cast<const retro_disk_control_ext_callback*>(data);
         return true;
     case Cmd(RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS):
         *static_cast<unsigned*>(data) = kPorts;
