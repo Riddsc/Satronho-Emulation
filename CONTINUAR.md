@@ -3,11 +3,11 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
-## Build 29 en curso (rama `estilo-control`): Estilo de control (hub listo, NX pendiente)
+## Build 29 publicada (29 nov): Estilo de control en el hub (NX pendiente)
 
 Plan aprobado por Ridds: «Estilo de control» (Original de la consola / Xbox Series S / PS5) en el hub
 (PC y Android) y en Satronho NX. Se hizo **el hub**; falta **NX** (rama `android` de satronho-nx).
-**No se ha hecho ninguna build**: antes hay que decirle a Ridds qué lleva y esperar su «sí».
+Publicada como `build-29` (zip de Windows y APK). La revisión de Android se hizo antes con `gh workflow run android.yml --ref estilo-control` (compila sin publicar).
 Qué quedó y dónde (todo en `src/core/input.*` salvo lo de pantallas):
 - **Por nombre de fábrica** (`ApplyByName`, `DefaultMapping(sys, keys, by_position)`): el botón de la
   consola que se llama A/B/X/Y va al A/B/X/Y del mando (abajo/derecha/izquierda/arriba); turbos de
