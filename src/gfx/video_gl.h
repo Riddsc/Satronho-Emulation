@@ -47,7 +47,7 @@ private:
     SDL_FRect dest_{};
 
     struct Uniforms {
-        GLint rect, uv, tex, src_size, out_size, mode, effect, strength, lines, tex_size;
+        GLint rect, uv, tex, src_size, out_size, mode, effect, strength, lines, tex_size, clamp;
     } u_{};
     struct AmbUniforms {
         GLint rect, uv, tex, tint, vignette, frame;

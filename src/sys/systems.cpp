@@ -142,6 +142,13 @@ std::vector<SystemDef> Build() {
                         {"beetle_psx_hw_analog_toggle_combo", "l1+r1+select"},
                         // Algunos juegos dejan basura en las primeras líneas (la tele la escondía).
                         {"beetle_psx_hw_initial_scanline", "2"}};
+#ifndef __ANDROID__
+    // Build 30, en PC: polígonos firmes (sin el temblor de la PS1), texturas que no se deforman y
+    // colores de 32 bits (degradados suaves). «Memory only» es el modo seguro de PGXP.
+    cd.core_defaults.push_back({"beetle_psx_hw_pgxp_mode", "memory only"});
+    cd.core_defaults.push_back({"beetle_psx_hw_pgxp_texture", "enabled"});
+    cd.core_defaults.push_back({"beetle_psx_hw_depth", "32bpp"});
+#endif
     v.push_back(cd);
 
     // Nintendo 64 con los botones C independientes (opción alt-map del núcleo).

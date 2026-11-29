@@ -202,6 +202,21 @@ jobs:
           SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SATRONHO_QA="mapeo=1;page=controles;ctrl=10;mando_virtual=20;frames=60" timeout 120 build-linux/satronho-emulation
           grep -q "QA mapeo juego: igual" build-linux/user/satronho.log || { echo "::error::Los controles por juego no se guardan bien"; grep "QA mapeo juego" build-linux/user/satronho.log; exit 1; }
           grep -q "QA prueba del control: .* · bien" build-linux/user/satronho.log || { echo "::error::La prueba del control no arregla el mando"; grep "QA prueba del control" build-linux/user/satronho.log; exit 1; }
+          # BIOS de todas las consolas en un .zip (build 30): cada una a su lugar (la Saturn japonesa no
+          # puede caer en la PS1).
+          python3 - <<'PY'
+          import os, zipfile
+          files = {"BIOS/PS2/SCPH-70012_BIOS_V12_USA_200.bin": 4194304, "BIOS/PlayStation/SCPH1001.BIN": 524288,
+                   "BIOS/Sega Saturn/Sega Saturn BIOS v1.01 (JAP).bin": 524288, "BIOS/GBA/gba_bios.bin": 16384,
+                   "BIOS/Dreamcast/dc_boot.bin": 2097152, "BIOS/NDS/bios7.bin": 16384}
+          with zipfile.ZipFile("/tmp/todas-las-bios.zip", "w") as z:
+              for n, size in files.items():
+                  z.writestr(n, os.urandom(size))
+          PY
+          rm -rf build-linux/user
+          SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SATRONHO_QA="recibir=/tmp/todas-las-bios.zip;frames=120" timeout 120 build-linux/satronho-emulation
+          test "$(grep -c "BIOS recibida" build-linux/user/satronho.log)" = 6 || { echo "::error::El .zip de BIOS no se acomodó entero"; grep "BIOS recibida" build-linux/user/satronho.log; exit 1; }
+          grep -q "BIOS recibida: Sega Saturn BIOS v1.01 (JAP).bin para Satronho Anillo" build-linux/user/satronho.log || { echo "::error::La BIOS de Saturn no fue a Anillo"; exit 1; }
           # Desplazamiento: cada pantalla se baja mucho y se mueve de lado, como con el dedo. Si la
           # página crece sin fin o se corre de lado, la app sale con código 2 y no se publica.
           mkdir -p /tmp/juegos-prueba

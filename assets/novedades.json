@@ -3,6 +3,33 @@
     {
       "version": "Esta build",
       "fecha": "29 de noviembre de 2026",
+      "titulo": "Imagen más nítida en pantallas 2K y 4K, y todas tus BIOS en su lugar con un solo .zip",
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "texto": "Imagen más nítida: cuando un juego se dibuja más grande que tu pantalla (por ejemplo, PS1 a 8× en una pantalla 2K), ahora se achica con un filtro de calidad que promedia cada zona. Se acabaron los dientes y los brillitos que parpadeaban. También con la imagen estirada: cada lado se ajusta por su cuenta."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Resolución automática más alta en PC: elige el primer paso que llena tu pantalla (en vez del más parecido), así la imagen nunca se estira borrosa. PS2 y GameCube siguen con el más parecido para no pedirle de más a la tarjeta."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Satronho CD en PC viene más bonita de fábrica: polígonos firmes sin el temblor de la PS1, texturas que no se deforman y colores de 32 bits. Si cambiaste esas opciones, se respetan las tuyas."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Todas tus BIOS de una vez: abre o comparte un .zip con las BIOS de todas tus consolas (o suéltalo en la ventana en PC, o elígelo en «Agregar BIOS…») y cada una queda en el lugar de su consola. Se reconocen por su huella, por su nombre o por la carpeta en que vienen («PS2», «Saturn»…). Al final ves la lista de lo que se agregó. La app nunca baja BIOS: solo acomoda las tuyas."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Los mandos Xbox y PS5 del estilo de control tienen más detalle y el planeta de Satronho en el botón del centro."
+        }
+      ]
+    },
+    {
+      "version": "Build 29",
+      "fecha": "29 de noviembre de 2026",
       "titulo": "Estilo de control: juega con la cara de la consola, de Xbox o de PS5, y cualquier control queda bien",
       "cambios": [
         {
@@ -11,11 +38,11 @@
         },
         {
           "tipo": "nuevo",
-          "texto": "El control en pantalla también cambia de cara: con Xbox, A/B/X/Y con sus colores; con PS5, ✕ ○ □ △. Cada botón manda lo que tenga asignado ese lugar."
+          "texto": "El control en pantalla también cambia de cara: con Xbox, A/B/X/Y con sus colores; con PS5, la cruz, el círculo, el cuadrado y el triángulo. Cada botón manda lo que tenga asignado ese lugar."
         },
         {
           "tipo": "nuevo",
-          "texto": "Por nombre, de fábrica: la A de tu control es la A de la consola (y en PS5, ✕ = A, ○ = B, □ = X, △ = Y). Si prefieres por posición, está en «Más opciones». Tus botones de antes que seguían como venían de fábrica pasan solos; los que cambiaste se respetan."
+          "texto": "Por nombre, de fábrica: la A de tu control es la A de la consola (y en PS5, cruz = A, círculo = B, cuadrado = X y triángulo = Y). Si prefieres por posición, está en «Más opciones». Tus botones de antes que seguían como venían de fábrica pasan solos; los que cambiaste se respetan."
         },
         {
           "tipo": "nuevo",

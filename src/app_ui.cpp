@@ -3397,6 +3397,7 @@ void App::DrawMeter(bool preview, ImVec2 preview_pos) {
 // ---------------------------------------------------------------- avisos, burbuja y bienvenida
 
 void App::DrawToasts() {
+    if (qa_.count("sin_avisos")) return; // revisión: capturas sin avisos encima
     const double now = SDL_GetTicks() / 1000.0;
     toasts_.erase(std::remove_if(toasts_.begin(), toasts_.end(), [&](const ToastItem& t) { return now > t.until + 0.3; }), toasts_.end());
     if (toasts_.empty()) return;

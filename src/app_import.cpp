@@ -24,6 +24,7 @@
 #include "sys/android.h"
 #include "ui/kit.h"
 #include "util/archive.h"
+#include "util/hash.h"
 #include "util/i18n.h"
 #include "util/log.h"
 #include "util/move.h"
@@ -167,6 +168,88 @@ void App::SetupPublicFolder() {
 #endif
 }
 
+// Build 30: un .zip con las BIOS de todas las consolas. Además del nombre, se mira la huella (SHA-1),
+// las carpetas de adentro del .zip («PS2/», «Sega Saturn/»…) y, en la PS2, cualquier archivo de 4 MB.
+// Devuelve el lugar donde va dentro de «sistema» (vacío si no es una BIOS conocida).
+std::string BiosTarget(const fs::path& file, const std::string& rel_lower, const SystemDef** sys_out) {
+    std::error_code ec;
+    const uint64_t size = fs::file_size(file, ec);
+    if (ec || size == 0 || size > (8u << 20)) return "";
+    const std::string name = Lower(Paths::ToUtf8(file.filename()));
+    // 1) Huella exacta.
+    std::string sha;
+    for (const auto& sd : Systems())
+        for (const auto& b : sd.bios)
+            if (b.size == size && *b.sha1) {
+                if (sha.empty()) sha = Hash::Sha1File(file);
+                if (sha == b.sha1) {
+                    *sys_out = &sd;
+                    return b.name;
+                }
+            }
+    auto place = [&](const SystemDef& sd, const BiosFile& b) {
+        *sys_out = &sd;
+        // La PS2 abre cualquier nombre: se guarda con el suyo (así caben varias regiones).
+        if (*sd.bios_dir) return std::string(sd.bios_dir) + "/" + Paths::ToUtf8(file.filename());
+        return std::string(b.name);
+    };
+    // 2) El nombre exacto que busca el núcleo.
+    for (const auto& sd : Systems())
+        for (const auto& b : sd.bios)
+            if (name == fs::path(b.name).filename().string()) return place(sd, b);
+    // 3) La carpeta del .zip o el nombre dicen de qué consola es; dentro de esa consola, por tamaño
+    //    (y si hay varias del mismo tamaño, la de la región que diga el nombre).
+    const std::string hint = rel_lower + "/" + name;
+    auto has = [&](std::initializer_list<const char*> words) {
+        for (const char* w : words)
+            if (hint.find(w) != std::string::npos) return true;
+        return false;
+    };
+    const char* sys_id = has({"ps2", "pcsx2", "playstation 2", "playstation2"})       ? "cd2"
+                         : has({"saturn"})                                            ? "anillo"
+                         : has({"dreamcast", "flycast"})                              ? "sueno"
+                         : has({"psx", "ps1", "playstation"})                         ? "cd"
+                         : has({"gba", "advance"})                                    ? "bolsillo_plus"
+                         : has({"nds", "melonds", "nintendo ds", "/ds/"})             ? "dual"
+                         : has({"gbc", "game boy", "gameboy", "/gb/"})                ? "bolsillo"
+                                                                                      : "";
+    if (const SystemDef* sd = *sys_id ? SystemById(sys_id) : nullptr) {
+        auto region = [&](const BiosFile& b) {
+            std::string kw = b.keywords;
+            for (size_t pos = 0; pos <= kw.size();) {
+                const size_t bar = kw.find('|', pos);
+                const std::string w = kw.substr(pos, bar == std::string::npos ? std::string::npos : bar - pos);
+                if (!w.empty() && name.find(w) != std::string::npos) return true;
+                if (bar == std::string::npos) break;
+                pos = bar + 1;
+            }
+            return false;
+        };
+        const BiosFile* pick = nullptr;
+        for (const auto& b : sd->bios)
+            if (b.size == size && region(b)) {
+                pick = &b;
+                break;
+            }
+        if (!pick)
+            for (const auto& b : sd->bios)
+                if (b.size == size) {
+                    pick = &b;
+                    break;
+                }
+        if (pick) return place(*sd, *pick);
+    }
+    // 4) Tamaño + pista en el nombre («scph1001», «bios… jap»…), como antes.
+    if (const BiosFile* b = BiosFor(name, size, sys_out)) return place(**sys_out, *b);
+    // 5) PS2: cualquier archivo de 4 MB con pinta de BIOS (LRPS2 la reconoce por dentro).
+    if (size == 4194304 && (name.find("scph") != std::string::npos || name.find("ps2") != std::string::npos ||
+                            name.find("bios") != std::string::npos || std::string(sys_id) == "cd2")) {
+        *sys_out = SystemById("cd2");
+        if (*sys_out) return std::string((*sys_out)->bios_dir) + "/" + Paths::ToUtf8(file.filename());
+    }
+    return "";
+}
+
 // Muda juegos, partidas y estados a otra carpeta (de la de la app a «Satronho Games», o de una
 // carpeta pública a otra que la persona elija), en segundo plano. Los juegos cambian de ruta y con
 // eso de clave: el tiempo de juego, los favoritos y los estados pasan a la clave nueva.
@@ -179,14 +262,14 @@ void App::SyncBiosFolder() {
     for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
         const SystemDef* sys = nullptr;
-        const BiosFile* b = BiosFor(Lower(Paths::ToUtf8(it->path().filename())), it->file_size(ec), &sys);
-        if (!b) continue;
-        const fs::path dst = Paths::System() / b->name;
+        const std::string where = BiosTarget(it->path(), "", &sys);
+        if (where.empty() || !sys) continue;
+        const fs::path dst = Paths::System() / Paths::FromUtf8(where);
         std::error_code e;
         if (fs::exists(dst, e) && fs::file_size(dst, e) == it->file_size(e)) continue;
         fs::create_directories(dst.parent_path(), e);
         fs::copy_file(it->path(), dst, fs::copy_options::overwrite_existing, e);
-        if (!e) Log::Info("BIOS desde Satronho Games: %s para %s", b->name, sys->full.c_str());
+        if (!e) Log::Info("BIOS desde Satronho Games: %s para %s", where.c_str(), sys->full.c_str());
     }
     for (const auto& sd : Systems())
         for (const auto& b : sd.bios) {
@@ -383,6 +466,26 @@ void App::DrawDataMove() {
     ImGui::End();
 }
 
+// Lo que se suelta en la ventana (o se elige con «Agregar BIOS…»): un .zip/.7z sin juegos (las BIOS
+// de todas las consolas, por ejemplo) o un archivo de BIOS suelto va al importador, que pone cada
+// una en su lugar. Un juego se sigue abriendo como siempre.
+bool App::IsBiosDrop(const fs::path& file) {
+    const std::string ext = ExtOf(file);
+    if (Archive::IsArchive(ext)) {
+        std::vector<Archive::Entry> entries;
+        if (!Archive::List(file, entries) || entries.empty()) return false;
+        for (const auto& en : entries) {
+            const size_t dot = en.name.find_last_of('.');
+            const std::string e2 = Lower(dot == std::string::npos ? "" : en.name.substr(dot + 1));
+            if (e2 != "bin" && !e2.empty() && SystemForExtension(e2)) return false; // trae juegos
+            if (en.size > (64ull << 20)) return false;                           // un .bin de disco
+        }
+        return true;
+    }
+    const SystemDef* sys = nullptr;
+    return !BiosTarget(file, "", &sys).empty();
+}
+
 void App::QueueImport(const fs::path& file) {
     std::lock_guard lock(import_mutex_);
     import_queue_.push_back(file);
@@ -519,18 +622,26 @@ void App::ImportWorker() {
         }
         return !e;
     };
-    auto try_bios = [&](const fs::path& f) {
+    // rel: la ruta dentro del .zip (sus carpetas dicen de qué consola es).
+    auto try_bios = [&](const fs::path& f, const std::string& rel = "") {
         std::error_code e;
-        const uint64_t sz = fs::file_size(f, e);
         const SystemDef* sys = nullptr;
-        const BiosFile* b = BiosFor(Lower(Paths::ToUtf8(f.filename())), sz, &sys);
-        if (!b) return false;
-        fs::create_directories((Paths::System() / b->name).parent_path(), e);
-        fs::copy_file(f, Paths::System() / b->name, fs::copy_options::overwrite_existing, e);
+        const std::string where = BiosTarget(f, Lower(rel), &sys);
+        if (where.empty() || !sys) return false;
+        const fs::path dst = Paths::System() / Paths::FromUtf8(where);
+        fs::create_directories(dst.parent_path(), e);
+        fs::copy_file(f, dst, fs::copy_options::overwrite_existing, e);
         if (!e) {
+            // PS2: los archivos que acompañan a la BIOS (.mec, .nvm, .rom1, .rom2, .erom) van con ella.
+            if (*sys->bios_dir)
+                for (const char* x : {".mec", ".nvm", ".rom1", ".rom2", ".erom", ".MEC", ".NVM", ".ROM1", ".ROM2", ".EROM"}) {
+                    const fs::path comp = f.parent_path() / (f.stem().native() + Paths::FromUtf8(x).native());
+                    std::error_code e2;
+                    if (fs::exists(comp, e2)) fs::copy_file(comp, dst.parent_path() / comp.filename(), fs::copy_options::overwrite_existing, e2);
+                }
             std::lock_guard lock(import_mutex_);
-            import_.bios.push_back(std::string(b->name) + " (" + sys->full + ")");
-            Log::Info("BIOS recibida: %s para %s", b->name, sys->full.c_str());
+            import_.bios.push_back(Paths::ToUtf8(f.filename()) + " (" + Tr(sys->full.c_str()) + ")");
+            Log::Info("BIOS recibida: %s para %s (%s)", Paths::ToUtf8(f.filename()).c_str(), sys->full.c_str(), where.c_str());
         }
         return true;
     };
@@ -681,7 +792,7 @@ void App::ImportWorker() {
         }
         for (const auto& f : all) {
             if (used.count(f)) continue;
-            if (try_bios(f)) continue;
+            if (try_bios(f, Paths::ToUtf8(fs::relative(f, tmp, ec)))) continue;
             if (IsGameExt(ExtOf(f)) && !Archive::IsArchive(ExtOf(f))) place_game(f, {});
         }
         fs::remove_all(tmp, ec);

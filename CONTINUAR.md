@@ -3,6 +3,30 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 30 (29 nov): imagen más nítida y BIOS de todas las consolas con un .zip
+
+Ridds pidió que todo se vea nítido (a 2K «se dibuja o se reescala mal»), que estirar no se vea mal, y que
+un .zip con las BIOS de todas las consolas se acomode solo. Aprobó sacar la build de una.
+- **Achicar con calidad** (`gfx/video_gl.cpp`, modo 3 del sombreador): si la imagen del núcleo es más
+  grande que su lugar en pantalla en cualquier eje (`shrink`), cada píxel promedia su zona (4 × 4
+  lecturas bilineales, hasta 8 × 8 píxeles), con `u_clamp` para no leer fuera de la imagen. Antes se
+  achicaba con GL_LINEAR sin mipmaps (dientes y brillos que parpadean). Los efectos (líneas, CRT) van
+  después. Lo elegido en «filtro» solo vale para agrandar.
+- **Resolución automática** (`GpuResFor`): el primer paso que llega al alto de la pantalla (antes el más
+  parecido), salvo CD2 y Cubo (siguen con el más parecido). Los topes por tarjeta y del celular siguen.
+- **CD en PC de fábrica** (`systems.cpp`): PGXP «memory only», texturas PGXP y color de 32 bits (en el
+  celular no, por rendimiento). Lo que la persona eligió en Núcleo manda.
+- **BIOS** (`BiosTarget` en `app_import.cpp`): huella SHA-1 → nombre exacto → carpeta del .zip o nombre
+  con la consola («PS2», «Saturn», «Dreamcast»…, y la región por las palabras clave) → tamaño + pista →
+  PS2: cualquier 4 MB con pinta de BIOS. La PS2 se guarda con su propio nombre en `pcsx2/bios` junto con
+  sus `.mec/.nvm/.rom1/.rom2/.erom`. Lo usan el importador (Abrir con / Compartir en Android), la carpeta
+  «Satronho Games/BIOS» (`SyncBiosFolder`) y, en PC, soltar el archivo en la ventana (`IsBiosDrop`: .zip
+  sin juegos o BIOS suelta) y «Agregar BIOS…» (acepta .zip/.7z). Probado con un .zip de mentira de 6
+  consolas en carpetas: cada una en su lugar (la Saturn japonesa como `sega_101.bin`, no en la PS1).
+- Mandos Xbox/PS5 del estilo de control con más detalle y el planeta de Satronho en el botón del centro.
+- **Falta probar** (pedírselo a Ridds): PS1 y 64 en su pantalla 2K (nítidas, sin dientes), estirar la
+  imagen, su .zip de BIOS en el celular y en PC.
+
 ## Build 29 publicada (29 nov): Estilo de control en el hub (NX pendiente)
 
 Plan aprobado por Ridds: «Estilo de control» (Original de la consola / Xbox Series S / PS5) en el hub

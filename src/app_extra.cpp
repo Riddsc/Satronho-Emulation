@@ -1282,7 +1282,18 @@ int App::GpuResFor(const SystemDef& sys, int api) const {
         else cap = p >= 3 ? 3 * 240 : p >= 1 ? 2 * 240 : 240;
     }
 #endif
-    const int nearest = NearestResStep(sys, api);
+    // Build 30: el primer paso que llega al alto de la pantalla (o el más grande, si ninguno llega).
+    // Así la imagen nunca se estira (borrosa): se dibuja igual o más grande y se achica con el filtro
+    // de calidad (VideoOutGl, modo 3), que se ve nítido y sin dientes. PS2 y GameCube siguen con el
+    // más parecido: un paso más arriba les pide mucho a la tarjeta.
+    int nearest = NearestResStep(sys, api);
+    if (sys.id != "cd2" && sys.id != "cubo") {
+        const int want = hw_.display_h > 0 ? hw_.display_h : 1080;
+        int fit = 0;
+        for (int k : steps)
+            if (!fit && ResHeight(k) >= want) fit = k;
+        nearest = fit ? fit : steps.back();
+    }
     if (ResHeight(nearest) <= cap) return nearest;
     int best = steps.front();
     for (int k : steps)

@@ -1312,3 +1312,4 @@ No conozco %s|I don't know %s|Je ne connais pas %s|Não conheço %s|Non conosco 
 ¿Lo probamos? Te pido cuatro botones y los hombros, y aprendo dónde está cada uno. Así la A es la A.|Shall we test it? I'll ask for four buttons and the shoulders, and learn where each one is. That way A is A.|On la teste ? Je te demande quatre boutons et les épaules, et j'apprends où est chacun. Comme ça, A c'est A.|Vamos testar? Peço quatro botões e os ombros, e aprendo onde está cada um. Assim o A é o A.|Lo proviamo? Ti chiedo quattro pulsanti e le spalle, e imparo dov'è ognuno. Così la A è la A.
 Control|Controller|Manette|Controle|Controller
 %d de %d|%d of %d|%d sur %d|%d de %d|%d di %d
+BIOS (o un .zip con varias)|BIOS (or a .zip with several)|BIOS (ou un .zip avec plusieurs)|BIOS (ou um .zip com várias)|BIOS (o uno .zip con varie)

@@ -31,22 +31,39 @@ uniform sampler2D u_tex;
 uniform vec2 u_tex_size;   // tamaño de la textura completa (px)
 uniform vec2 u_src_size;   // tamaño de la imagen del juego (px)
 uniform vec2 u_out_size;   // tamaño en pantalla (px)
-uniform int u_mode;        // 0 píxel, 1 nítido suave, 2 suave
+uniform int u_mode;        // 0 píxel, 1 nítido suave, 2 suave, 3 achicar con calidad
 uniform vec4 u_fx;         // x: líneas (oscuridad), y: máscara (k), z: viñeta, w: rejilla LCD
 uniform float u_lines;     // líneas del televisor que tiene la imagen
+uniform vec4 u_clamp;      // zona de la textura que es imagen (para no leer fuera al achicar)
 void main() {
     vec2 uv = v_uv;
-    if (u_mode == 1) {
-        // Nítido suave: agranda sin suavizar al múltiplo entero y suaviza solo el borde de cada píxel.
-        vec2 prescale = max(floor(u_out_size / u_src_size), vec2(1.0));
-        vec2 texel = uv * u_tex_size;
-        vec2 base = floor(texel);
-        vec2 center = fract(texel) - 0.5;
-        vec2 range = 0.5 - 0.5 / prescale;
-        vec2 f = (center - clamp(center, -range, range)) * prescale + 0.5;
-        uv = (base + f) / u_tex_size;
+    vec3 c;
+    if (u_mode == 3) {
+        // La imagen es más grande que la pantalla (resolución interna alta): cada píxel de la
+        // pantalla promedia toda la zona de la imagen que le toca (4 × 4 lecturas suavizadas, que
+        // cubren hasta 8 × 8 píxeles). Así se achica sin dientes ni brillitos que parpadean, y si la
+        // pantalla está estirada, cada eje se achica por su lado.
+        vec2 foot = max(u_src_size / u_out_size, vec2(1.0)) / u_tex_size;
+        vec3 acc = vec3(0.0);
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x) {
+                vec2 o = (vec2(float(x), float(y)) + 0.5) / 4.0 - 0.5;
+                acc += texture(u_tex, clamp(v_uv + o * foot, u_clamp.xy, u_clamp.zw)).rgb;
+            }
+        c = acc / 16.0;
+    } else {
+        if (u_mode == 1) {
+            // Nítido suave: agranda sin suavizar al múltiplo entero y suaviza solo el borde de cada píxel.
+            vec2 prescale = max(floor(u_out_size / u_src_size), vec2(1.0));
+            vec2 texel = uv * u_tex_size;
+            vec2 base = floor(texel);
+            vec2 center = fract(texel) - 0.5;
+            vec2 range = 0.5 - 0.5 / prescale;
+            vec2 f = (center - clamp(center, -range, range)) * prescale + 0.5;
+            uv = (base + f) / u_tex_size;
+        }
+        c = texture(u_tex, uv).rgb;
     }
-    vec3 c = texture(u_tex, uv).rgb;
     if (u_fx.x > 0.0) {
         float l = fract(v_pos.y * u_lines);
         c *= 1.0 - u_fx.x * (0.5 + 0.5 * cos(6.2831853 * l));
@@ -133,6 +150,7 @@ bool VideoOutGl::Init() {
     u_.mode = Gl::GetUniformLocation(prog_, "u_mode");
     u_.effect = Gl::GetUniformLocation(prog_, "u_fx");
     u_.lines = Gl::GetUniformLocation(prog_, "u_lines");
+    u_.clamp = Gl::GetUniformLocation(prog_, "u_clamp");
     a_.rect = Gl::GetUniformLocation(amb_prog_, "u_rect");
     a_.uv = Gl::GetUniformLocation(amb_prog_, "u_uv");
     a_.tex = Gl::GetUniformLocation(amb_prog_, "u_tex");
@@ -301,6 +319,7 @@ void VideoOutGl::Draw(const CoreHost& core, const HwRender* hw, const Settings& 
             Gl::Uniform2f(u_.src_size, iw, ih);
             Gl::Uniform2f(u_.out_size, 32, 30);
             Gl::Uniform1i(u_.mode, 2);
+            Gl::Uniform4f(u_.clamp, 0, 0, 1, 1);
             Gl::Uniform4f(u_.effect, 0, 1, 0, 0);
             Gl::Uniform1f(u_.lines, 1);
             Gl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -324,9 +343,13 @@ void VideoOutGl::Draw(const CoreHost& core, const HwRender* hw, const Settings& 
 
     // Imagen del juego.
     const auto filter = static_cast<Filter>(s.filter);
+    // Resolución interna más grande que el lugar en pantalla (en cualquiera de los dos ejes, por
+    // ejemplo PS1 a 8× en una pantalla 2K, o estirada): se achica con el filtro de calidad. El
+    // filtro elegido (píxel, nítido…) solo sirve para agrandar.
+    const bool shrink = iw > dw * 1.02f || ih > dh * 1.02f;
     Gl::UseProgram(prog_);
     Gl::BindTexture(GL_TEXTURE_2D, tex);
-    const GLint f = filter == Filter::Pixel ? GL_NEAREST : GL_LINEAR;
+    const GLint f = filter == Filter::Pixel && !shrink ? GL_NEAREST : GL_LINEAR;
     Gl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f);
     Gl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f);
     Gl::Uniform1i(u_.tex, 0);
@@ -335,7 +358,12 @@ void VideoOutGl::Draw(const CoreHost& core, const HwRender* hw, const Settings& 
     Gl::Uniform2f(u_.tex_size, tw, th);
     Gl::Uniform2f(u_.src_size, iw, ih);
     Gl::Uniform2f(u_.out_size, dw, dh);
-    Gl::Uniform1i(u_.mode, filter == Filter::SharpSmooth ? 1 : filter == Filter::Smooth ? 2 : 0);
+    Gl::Uniform1i(u_.mode, shrink ? 3 : filter == Filter::SharpSmooth ? 1 : filter == Filter::Smooth ? 2 : 0);
+    {
+        // Medio píxel hacia adentro: al promediar no se lee lo que hay fuera de la imagen.
+        const float hx = 0.5f / tw, hy = 0.5f / th;
+        Gl::Uniform4f(u_.clamp, std::min(u0, u1) + hx, std::min(v0, v1) + hy, std::max(u0, u1) - hx, std::max(v0, v1) - hy);
+    }
 
     // Efectos de pantalla (los mismos límites que con el dibujador de SDL).
     float scan = 0, mask = 1, vig = 0, lcd = 0, lines = 1;

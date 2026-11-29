@@ -1130,7 +1130,7 @@ std::vector<std::string> App::BiosFound(const SystemDef& sys) const {
 
 void App::PickBios(const SystemDef& sys) {
     bios_target_ = sys.id;
-    static const SDL_DialogFileFilter filters[] = {{"BIOS", "bin;rom;bios"}, {"Todos los archivos", "*"}};
+    static const SDL_DialogFileFilter filters[] = {{"BIOS (o un .zip con varias)", "bin;rom;bios;zip;7z"}, {"Todos los archivos", "*"}};
     SDL_ShowOpenFileDialog(&BiosDialogCallback, this, window_, filters, 2, nullptr, true);
 }
 
@@ -1138,6 +1138,15 @@ void App::ImportBios(const std::string& sys_id, const fs::path& file) {
     const SystemDef* sys = SystemById(sys_id);
     if (!sys || sys->bios.empty()) return;
     std::error_code ec;
+    // Un .zip/.7z con BIOS (de esta consola o de todas): cada una va a su lugar.
+    {
+        std::string ext = Paths::ToUtf8(file.extension());
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (ext == ".zip" || ext == ".7z") {
+            QueueImport(file);
+            return;
+        }
+    }
     const auto size = fs::file_size(file, ec);
     if (ec) {
         Toast("No pude leer ese archivo.", GuideId::Nono, 5);
@@ -1317,6 +1326,8 @@ void App::HandleEvent(const SDL_Event& e) {
             if (fs::is_directory(p, ec)) {
                 std::lock_guard lock(pending_mutex_);
                 pending_folders_.push_back(e.drop.data);
+            } else if (IsBiosDrop(p)) {
+                QueueImport(p); // BIOS sueltas o un .zip con las de todas las consolas
             } else {
                 RequestStart(p);
             }

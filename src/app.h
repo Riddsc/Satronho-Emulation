@@ -214,6 +214,7 @@ private:
     std::thread verify_thread_; // «Verificar el archivo» (CRC32)
     fs::path ImportFolder() const;
     void QueueImport(const fs::path& file);
+    bool IsBiosDrop(const fs::path& file); // .zip sin juegos o un archivo de BIOS: va al importador
     void PollImports();
     void ImportWorker();
     void DrawImport();
