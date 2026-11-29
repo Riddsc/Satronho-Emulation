@@ -3,7 +3,11 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
-## Build 31 (29 nov): Mega abre otra vez en el celular
+## Build 32 (29 nov): Mega abre otra vez en el celular
+
+- Salió como build 32: la primera corrida (31) se cayó en la revisión de desplazamiento de Novedades
+  (la página crecía 90 puntos al verse por primera vez). Ahora `QaScrollTest` da una vuelta entera
+  midiendo la página antes de anotar la altura; la prueba de crecer sin fin sigue igual.
 
 - Los juegos de Mega se cerraban al abrirlos en Android desde la build 28 (registro de Ridds en un
   Xiaomi con MT6899: se corta en `jugar|…`, «error en C++»). Reproducido en Linux con Genesis Plus GX
