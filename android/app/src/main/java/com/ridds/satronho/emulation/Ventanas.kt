@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.ridds.satronho.emulation
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import android.os.Build
 import android.os.Environment
 import androidx.compose.animation.core.Animatable
@@ -271,6 +275,48 @@ fun TarjetaNxNueva() {
         TextButton(onClick = { Nx.despuesNueva(ctx) }) { Text(t("Después")) }
         Spacer(Modifier.width(6.dp))
         Button(onClick = { Nx.actualizarDesdeAviso(ctx) }) { Text(t("Actualizar")) }
+    }
+}
+
+/**
+ * Prueba del control (build 29): para un control que la app no conoce, el guía pide apretar abajo,
+ * derecha, izquierda, arriba y los hombros, y la app aprende dónde está cada botón en ESE control.
+ */
+@Composable
+fun TarjetaPruebaMando(p: PruebaMando) {
+    if (!p.activa) {
+        TarjetaSatronho(p.guia, TrFmtKt("No conozco %s", p.nombre),
+            t("¿Lo probamos? Te pido cuatro botones y los hombros, y aprendo dónde está cada uno. Así la A es la A."), insignia = t("Control")) {
+            TextButton(onClick = { SatronhoUi.orden("prueba_mando|ahora_no") }) { Text(t("Ahora no")) }
+            Spacer(Modifier.width(6.dp))
+            Button(onClick = { SatronhoUi.orden("prueba_mando|empezar|${p.mando}") }) { Text(t("Probar mi control")) }
+        }
+        return
+    }
+    val texto = if (p.otraVez) t("Ese no: aprieta otro botón (no la cruceta ni uno que ya dijiste).") else ""
+    TarjetaSatronho(p.guia, p.texto, texto, insignia = TrFmtKt("%d de %d", p.paso + 1, p.total),
+        avance = p.paso / p.total.toFloat().coerceAtLeast(1f),
+        contenido = {
+            // El rombo y los hombros, con el lugar que se pide encendido.
+            val oro = Color(0xFFFFD166)
+            val apagado = MaterialTheme.colorScheme.surfaceVariant
+            Spacer(Modifier.height(10.dp))
+            Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height * 0.62f
+                val d = size.height * 0.26f
+                val r = size.height * 0.12f
+                val lugares = listOf(Offset(cx, cy + d), Offset(cx + d, cy), Offset(cx - d, cy), Offset(cx, cy - d))
+                lugares.forEachIndexed { i, o -> drawCircle(if (p.paso == i) oro else apagado, r, o) }
+                val hw = size.height * 0.28f
+                drawRoundRect(if (p.paso == 4) oro else apagado, Offset(cx - d * 2.6f - hw / 2, 0f), Size(hw, size.height * 0.12f), CornerRadius(8f))
+                drawRoundRect(if (p.paso == 5) oro else apagado, Offset(cx + d * 2.6f - hw / 2, 0f), Size(hw, size.height * 0.12f), CornerRadius(8f))
+            }
+        },
+    ) {
+        TextButton(onClick = { SatronhoUi.orden("prueba_mando|cancelar") }) { Text(t("Cancelar")) }
+        Spacer(Modifier.width(6.dp))
+        TextButton(onClick = { SatronhoUi.orden("prueba_mando|saltar") }) { Text(if (p.paso >= 4) t("No tiene / saltar") else t("Saltar")) }
     }
 }
 

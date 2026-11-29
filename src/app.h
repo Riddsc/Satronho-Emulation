@@ -125,6 +125,8 @@ private:
     void DrawSettingsAudio();
     void DrawControls();
     void DrawControllerEditor(const SystemDef& sys, int player, bool compact);
+    void DrawStyleChooser(const SystemDef& sys, bool compact); // estilo de control (build 29)
+    void DrawPadTestCard();                                    // prueba del control
     void DrawHotkeys();
     int BindingChip(const char* id, bool keyboard, const std::string& text, bool capturing, bool pressed, float width);
     void DrawProfilePopup();
@@ -246,8 +248,9 @@ private:
         ImVec2 c;
         float r;
         int id;            // botón del RetroPad; -1 menú, -2 cruceta, -3 stick
-        const char* label;
+        std::string label;
         const char* group;
+        int look = 0;      // cara: 0 la de la consola, 1 Xbox (A/B/X/Y de colores), 2 PS5 (✕○□△)
     };
     void UpdateTouchMode();
     void TouchEvent(const SDL_Event& e);
@@ -342,6 +345,7 @@ private:
     // Utilidades
     void Toast(const std::string& text, GuideId guide = GuideId::MechaRidds, double seconds = 3.5);
     void SaveConfig();
+    void SaveGameControls();
     void ApplyAudioSettings();
     void ApplySuggestion();
     void AddFolderDialog();
@@ -463,7 +467,11 @@ private:
     std::string lib_system_;        // consola elegida en la biblioteca ("" = todas)
     std::string ctrl_system_ = "octa";
     static constexpr int kCtrlHotkeys = 9;
-    int ctrl_tab_ = 1;              // 0 general, 1..8 jugador 1..8, 9 atajos
+    static constexpr int kCtrlStyle = 10;
+    int ctrl_tab_ = kCtrlStyle;     // 0 general, 1..8 jugador 1..8, 9 atajos, 10 estilo de control
+    bool ctrl_more_ = false;        // «Más opciones» del estilo de control, desplegado
+    std::string StyleGameTitle();   // el juego al que va «Usar solo en este juego»
+    void UseGameControlsOf(const std::string& key); // Controles editan lo de ese juego ("" = de nadie)
     int CtrlPlayersShown() const;
     int ctrl_last_player_ = 1;   // cuántos jugadores se muestran en Controles (al menos 2)
     std::string core_tab_system_ = "octa";
@@ -645,6 +653,7 @@ private:
     std::map<std::string, std::function<void(const std::string&)>> native_setters_;
     std::string NativeSettingsJson();
     void NativePageControls(NPage& p);
+    void NativeStyleBlock(NPage& p, const SystemDef& sys, bool game_page);
     void NativePageGraphics(NPage& p);  // app_graphics.cpp
     void NativePageCore(NPage& p);      // app_graphics.cpp
     void NativePageTools(NPage& p);     // app_tools.cpp

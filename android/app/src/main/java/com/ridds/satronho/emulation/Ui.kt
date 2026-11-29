@@ -480,6 +480,8 @@ object SatronhoUi {
             (fuente and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD ||
             SDLControllerManager.isKeyboardGamepad(ev.device)
         if (!esMando || !quiereMando()) return false
+        // Prueba del control: cada botón va a C++ (aprende dónde está), no a mover la pantalla.
+        if (estado.pruebaMando?.activa == true) return false
         val v = vista ?: return false
         val codigo = when (ev.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
@@ -526,6 +528,8 @@ private fun Raiz() {
                         e.novedad.isNotEmpty() -> TarjetaNovedad(e.novedad, e.novedadTitulo, e.build)
                     }
                 }
+                // Prueba del control: en la biblioteca o en el juego (el juego no recibe botones mientras tanto).
+                if (e.bienvenida == null) e.pruebaMando?.let { TarjetaPruebaMando(it) }
                 e.confirmar?.let { VentanaConfirmar(it) }
                 CapaAvisos(e.enJuego)
                 SatronhoUi.tarjeta?.let { TarjetaGuia(it, e.enJuego) }

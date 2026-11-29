@@ -3,6 +3,57 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 29 en curso (rama `estilo-control`): Estilo de control (hub listo, NX pendiente)
+
+Plan aprobado por Ridds: «Estilo de control» (Original de la consola / Xbox Series S / PS5) en el hub
+(PC y Android) y en Satronho NX. Se hizo **el hub**; falta **NX** (rama `android` de satronho-nx).
+**No se ha hecho ninguna build**: antes hay que decirle a Ridds qué lleva y esperar su «sí».
+Qué quedó y dónde (todo en `src/core/input.*` salvo lo de pantallas):
+- **Por nombre de fábrica** (`ApplyByName`, `DefaultMapping(sys, keys, by_position)`): el botón de la
+  consola que se llama A/B/X/Y va al A/B/X/Y del mando (abajo/derecha/izquierda/arriba); turbos de
+  NES/GB/GBA junto a su botón. Genesis y Saturn no cambian (sus A B C / X Y Z van en fila). Dreamcast y
+  las PlayStation quedan igual en los dos modos. «Por posición» = lo de antes, por consola
+  (`estilo.<consola>.posicion`) o por juego. Migración una vez (`controles.por_nombre_29`): los perfiles
+  que seguían de fábrica pasan a por nombre; los cambiados se respetan.
+- **Estilo** (`PadStyle`, `StyleFor`): juego (si «solo este juego») → el elegido con ese mando
+  (`mando.<guid>.estilo.<consola>`) → el de la consola (`estilo.<consola>`) → el que sugiere el mando
+  (`SuggestedStyle`: PlayStation→PS5, Switch→Original, Xbox y genéricos→Xbox, sin mando→Original).
+  `LabelFamily` da los nombres (LB/RB/LT/RT View/Menu, L1/R1/L2/R2 Create/Options).
+- **Solo para este juego** (`SetGame`/`GameData`): estilo, modo y una copia de los botones de cada
+  jugador en biblioteca.ini como ajuste `controles` del juego (`e:..|p:..|jN:id.boton.tecla,...`; pasa
+  con `Library::Rekey`). `App::SaveGameControls` (en SaveConfig y StopGame). Fuera de un juego,
+  Controles edita la consola (`UseGameControlsOf("")`); los ajustes de un juego cargan los de ese juego.
+- **Volver al original**: `ResetGame` (el juego vuelve a la consola) y `ResetConsole` (estilo, modo,
+  estilo por mando y todos los perfiles de la consola a fábrica).
+- **Prueba del control** (`StartPadTest`, `PadFix`, `fixes_`): abajo, derecha, izquierda, arriba, hombro
+  izq. y der.; se guarda por GUID (`mando.<guid>.cara`, `.prueba` 1 = probado, 2 = «Ahora no»).
+  `RealCode`/`LogicalCode` traducen en `PadCodeDown` y en los eventos (asignar, atajos, «último botón»).
+  Mando que no se conoce (`PadKnown`: tipo genérico o puente de Android) → `TestOffer` (tarjeta).
+  Arreglo rápido `SwapPadButtons` (A/B o X/Y). Mientras dura, el juego no recibe botones.
+- **Control en pantalla** (`TouchLayout`): con Xbox/PS5 la derecha es el rombo de ese mando y cada lugar
+  manda lo que tenga asignado (`FaceIds`); lo que no cabe (C de la 64, Z…) va en fila arriba; gatillos y
+  centro con sus nombres. `TouchButton.look` → JSON `cara` → Kotlin `caraDe(…, estilo)`.
+- **PC**: Controles » «Estilo de control» (`DrawStyleChooser`: tres tarjetas, `DrawModernPad` en
+  `ui/controllers.cpp`), también en «Ajustes de este juego»; tarjeta de la prueba `DrawPadTestCard`.
+- **Android**: pestaña «Estilo» en Controles y bloque en los ajustes del juego (`NativeStyleBlock`, ítem
+  `estilos` → `TarjetasEstilo` en Ajustes.kt, dibujos `xbox`/`ps5` en Mandos.kt), tarjeta de la prueba
+  (`prueba_mando` en el estado, órdenes `prueba_mando|empezar|saltar|cancelar|ahora_no`,
+  `TarjetaPruebaMando` en Ventanas.kt). Durante la prueba `teclaMando` deja pasar los botones a SDL.
+- **QA** nuevos: `mapeo=1` (cómo queda cada consola y que lo del juego se guarde igual), `estilo=N`,
+  `mas=1` (despliega «Más opciones»), `mando_virtual=F` (mando de mentira con X/Y cambiados; en el cuadro
+  F hace la prueba y revisa que quede bien). Están en el CI (`build.yml`).
+- Probado aquí: compila en Linux, revisión con capturas de PC, desplazamiento, reparto 600/460/450/350/140,
+  y el dibujo de Kotlin (Mandos.kt con kotlinc). **Lo de Compose (Ajustes.kt, Ventanas.kt, Ui.kt,
+  Modelo.kt) no se pudo compilar aquí**: lo revisa el CI de Android en la build.
+- **Falta probar** (pedírselo a Ridds): el TERIOS y otros genéricos (que salga la prueba, que la A quede
+  en la A), su mando Xbox en PC (que no cambie nada raro tras la migración), elegir PS5 y ver ✕○□△ en el
+  control en pantalla, «solo en este juego» y «Volver al original».
+- **Siguiente: NX** (rama `android`): prueba del control por dispositivo en
+  `src/input_common/drivers/android.cpp` (hoy solo `flipped_ab_vids`/`flipped_xy_vids`), estilo por juego
+  con `NativeInput.loadPerGameConfiguration`, dibujos Xbox/PS5 en `InputOverlay.kt` y nombres en
+  `ButtonName.kt`/`NativeButton.kt`. Caso de prueba: Hollow Knight con el TERIOS (el ataque es la X de
+  Switch; comprobar el control original del juego antes de darlo por hecho).
+
 ## Build 28 publicada (28 nov): Satronho CD2 (PS2) y Satronho Cubo (GameCube/Wii)
 
 Ridds pidió dos consolas nuevas con PS2 incluida (eligió Cubo como la segunda), PS2 también en el

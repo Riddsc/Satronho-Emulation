@@ -833,7 +833,93 @@ Design DesignOf(Layout l) {
     }
 }
 
+// ---------------------------------------------------------------- mandos de hoy (estilo de control, diseño 640 × 420)
+// Dibujo propio, sin logos: forma de mando moderno con dos palancas. ps = false: estilo Xbox
+// (palanca izquierda arriba, A/B/X/Y de colores); ps = true: estilo PS5 (palancas abajo, ✕○□△, panel).
+void DrawModern(Ctx& c, bool ps) {
+    ImDrawList* dl = c.dl;
+    const ImU32 shell = ps ? IM_COL32(232, 233, 240, 255) : IM_COL32(52, 54, 63, 255);
+    const ImU32 core = ps ? IM_COL32(36, 37, 46, 255) : IM_COL32(40, 42, 50, 255);
+    const ImU32 ink = ps ? IM_COL32(150, 152, 166, 255) : IM_COL32(150, 152, 166, 255);
+    const ImU32 trig = ps ? IM_COL32(205, 207, 216, 255) : IM_COL32(64, 66, 76, 255);
+    const ImU32 trig_ink = ps ? IM_COL32(70, 72, 84, 255) : IM_COL32(190, 192, 206, 255);
+    auto shoulder = [&](float x0, float x1, float y0, float y1, const char* t) {
+        dl->AddRectFilled(c.P(x0, y0), c.P(x1, y1), trig, c.L(14), ImDrawFlags_RoundTop);
+        c.Text(t, (x0 + x1) * 0.5f, y0 + 15, 13, trig_ink);
+    };
+    shoulder(96, 236, 0, 56, ps ? "L2" : "LT");
+    shoulder(404, 544, 0, 56, ps ? "R2" : "RT");
+    shoulder(100, 232, 34, 84, ps ? "L1" : "LB");
+    shoulder(408, 540, 34, 84, ps ? "R1" : "RB");
+    auto body = [&](float dx, float dy, ImU32 col) {
+        dl->AddRectFilled(c.P(118 + dx, 66 + dy), c.P(522 + dx, 262 + dy), col, c.L(70));
+        for (int side = 0; side < 2; ++side) {
+            const float x0 = side ? 494 : 146, x1 = side ? 552 : 88;
+            for (int i = 0; i <= 10; ++i) {
+                const float t = i / 10.0f;
+                dl->AddCircleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t), col, 40);
+            }
+        }
+    };
+    body(5, 10, IM_COL32(0, 0, 0, 80));
+    body(0, 0, shell);
+    if (ps) {
+        // Centro oscuro con el panel táctil arriba.
+        dl->AddRectFilled(c.P(222, 86), c.P(418, 250), core, c.L(40));
+        dl->AddRectFilled(c.P(240, 92), c.P(400, 166), IM_COL32(48, 49, 60, 255), c.L(14));
+        dl->AddRect(c.P(240, 92), c.P(400, 166), IM_COL32(70, 72, 84, 255), c.L(14), c.L(2));
+    }
+    // Cruceta y palancas: en Xbox la palanca izquierda va arriba y la cruceta abajo; en PS5 las dos palancas abajo.
+    const ImVec2 dpad = ps ? ImVec2(150, 158) : ImVec2(232, 236);
+    const ImVec2 ls = ps ? ImVec2(250, 262) : ImVec2(150, 158);
+    const ImVec2 rs = ps ? ImVec2(390, 262) : ImVec2(408, 236);
+    dl->AddCircleFilled(c.P(dpad.x, dpad.y), c.L(56), ps ? IM_COL32(210, 211, 220, 255) : core, 40);
+    DPad(c, dpad.x, dpad.y, 92, ps ? IM_COL32(236, 237, 243, 255) : IM_COL32(74, 76, 88, 255), ps ? IM_COL32(170, 172, 184, 255) : IM_COL32(110, 112, 126, 255));
+    Stick(c, -1, ls.x, ls.y, 42, 30, 0, ps ? IM_COL32(24, 25, 31, 255) : IM_COL32(28, 29, 35, 255), IM_COL32(58, 60, 70, 255));
+    Stick(c, -1, rs.x, rs.y, 42, 30, 1, ps ? IM_COL32(24, 25, 31, 255) : IM_COL32(28, 29, 35, 255), IM_COL32(58, 60, 70, 255));
+    // View/Menu o Create/Options.
+    auto small = [&](float x, float y, const char* t) {
+        dl->AddCircleFilled(c.P(x, y), c.L(11), ps ? IM_COL32(70, 72, 84, 255) : IM_COL32(28, 29, 35, 255), 20);
+        c.Text(t, x, y + 24, 10, ink);
+    };
+    small(ps ? 222 : 274, ps ? 104 : 150, ps ? "CREATE" : "VIEW");
+    small(ps ? 418 : 366, ps ? 104 : 150, ps ? "OPTIONS" : "MENU");
+    if (!ps) dl->AddCircleFilled(c.P(320, 110), c.L(18), IM_COL32(70, 72, 84, 255), 28); // botón guía, sin logo
+    // Botones de acción.
+    const float fx = ps ? 494 : 490, fy = 158, d = 38, r = 20;
+    dl->AddCircleFilled(c.P(fx, fy), c.L(72), ps ? IM_COL32(210, 211, 220, 255) : core, 48);
+    const ImVec2 at[4] = {{fx, fy + d}, {fx + d, fy}, {fx - d, fy}, {fx, fy - d}};
+    for (int i = 0; i < 4; ++i) {
+        const ImVec2 m = c.P(at[i].x, at[i].y);
+        dl->AddCircleFilled({m.x + c.L(2), m.y + c.L(4)}, c.L(r), IM_COL32(0, 0, 0, 70));
+        dl->AddCircleFilled(m, c.L(r), ps ? IM_COL32(44, 45, 54, 255) : IM_COL32(30, 31, 38, 255));
+        const float t = c.L(2.6f), q = c.L(9);
+        if (!ps) {
+            static const char* letters[4] = {"A", "B", "X", "Y"};
+            static const ImU32 cols[4] = {IM_COL32(82, 195, 90, 255), IM_COL32(240, 80, 90, 255), IM_COL32(74, 155, 240, 255), IM_COL32(245, 200, 60, 255)};
+            c.Text(letters[i], at[i].x, at[i].y, 22, cols[i]);
+        } else if (i == 0) {
+            dl->AddLine({m.x - q, m.y - q}, {m.x + q, m.y + q}, IM_COL32(121, 166, 255, 255), t);
+            dl->AddLine({m.x + q, m.y - q}, {m.x - q, m.y + q}, IM_COL32(121, 166, 255, 255), t);
+        } else if (i == 1) {
+            dl->AddCircle(m, q, IM_COL32(255, 93, 112, 255), 24, t);
+        } else if (i == 2) {
+            dl->AddRect({m.x - q * 0.85f, m.y - q * 0.85f}, {m.x + q * 0.85f, m.y + q * 0.85f}, IM_COL32(247, 138, 210, 255), 0, t);
+        } else {
+            dl->AddTriangle({m.x, m.y - q}, {m.x - q * 1.05f, m.y + q * 0.75f}, {m.x + q * 1.05f, m.y + q * 0.75f}, IM_COL32(63, 217, 162, 255), t);
+        }
+    }
+}
+
 } // namespace
+
+void DrawModernPad(ImDrawList* dl, ImVec2 pos, ImVec2 size, bool ps) {
+    const float w = 640, h = 420;
+    const float k = std::min(size.x / w, size.y / h);
+    Ctx c{dl, {pos.x + (size.x - w * k) * 0.5f, pos.y + (size.y - h * k) * 0.5f}, k, 0, -1, {-1e5f, -1e5f}};
+    c.pulse = 0;
+    DrawModern(c, ps);
+}
 
 void SetLiveSticks(const float sticks[4]) {
     for (int i = 0; i < 4; ++i) g_sticks[i] = sticks[i];

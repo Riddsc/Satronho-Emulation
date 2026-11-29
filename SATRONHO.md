@@ -261,3 +261,13 @@ Regla de Ridds: MechaRidds 30 %; el resto 65 % Samy y Troya, 25 % Ñoño, 10 % J
 - Revisión: `SATRONHO_QA="reparto=1;frames=40"` → el registro dice cuántos avisos dijo cada uno
   (tiene que dar 600 / 460 / 450 / 350 / 140 de 2000).
 - Mover y ordenar (build 28): `util/move.*`; ver `CONTINUAR.md`.
+
+## Estilo de control (build 29)
+
+`src/core/input.*`: el mapeo de fábrica es **por nombre** (`ApplyByName`; Genesis y Saturn no cambian);
+«por posición» se elige por consola o por juego. Estilo `PadStyle` (Original/Xbox/PS5) con prioridad
+juego → mando (GUID) → consola → sugerido. Lo «solo para este juego» vive en biblioteca.ini como el ajuste
+`controles` del juego. La prueba del control guarda por GUID qué botón manda cada lugar (`PadFix`) y se
+traduce al leer (`RealCode`/`LogicalCode`), así los perfiles siempre hablan de lugares de siempre. El
+control en pantalla con estilo Xbox/PS5 dibuja el rombo de ese mando (`FaceIds`). Detalles y QA en
+`CONTINUAR.md`.

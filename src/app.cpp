@@ -511,9 +511,18 @@ void App::Shutdown() {
     SDL_Quit();
 }
 
+void App::SaveGameControls() {
+    // Estilo y botones «solo para este juego»: van con el juego en biblioteca.ini.
+    const std::string key = input_.GameKey();
+    if (key.empty()) return;
+    const std::string data = input_.GameData();
+    if (library_.GameOption(key, "controles") != data) library_.SetGameOption(key, "controles", data);
+}
+
 void App::SaveConfig() {
     settings_.Save(ini_);
     input_.Save(ini_);
+    SaveGameControls();
     if (core_.CoreLoaded()) SaveCoreOptions(options_sys_, core_.Options());
     if (!qa_.count("fresh")) ini_.Save(Paths::ConfigFile());
 }
@@ -767,7 +776,7 @@ void App::Frame() {
 
     ImGuiIO& io = ImGui::GetIO();
     // Mientras se juega, el mando es del juego; la interfaz solo lo usa con el menú abierto.
-    if ((in_game_ && !menu_open_ && confirm_ == 0) || input_.Capturing()) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+    if ((in_game_ && !menu_open_ && confirm_ == 0) || input_.Capturing() || input_.PadTesting()) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
     if (in_game_ && !paused_ && !menu_open_ && !native_menu_ && native_page_.empty() && confirm_ == 0 && !touch_edit_ && !bar_menu_active_ && overlay_page_ < 0 && !(touch_mode_ && bar_open_)) {
@@ -782,6 +791,10 @@ void App::Frame() {
         else video_.Upload(core_);
     }
     if (const std::string c = input_.TakeConflict(); !c.empty()) Toast(c, GuideId::Samy, 7);
+    if (const std::string c = input_.TakeTestNote(); !c.empty()) {
+        Toast(c, GuideId::Troya, 4);
+        SaveConfig();
+    }
 
     usage_timer_ += dt;
     if (usage_timer_ > 0.5) {
@@ -944,6 +957,72 @@ void App::QaTick() {
         Log::Info("QA reparto: MechaRidds %lld, Samy %lld, Troya %lld, Ñoño %lld, Juana %lld", guide_seen_[0], guide_seen_[1], guide_seen_[2],
                   guide_seen_[3], guide_seen_[4]);
     }
+    // Estilo de control (build 29): cómo queda cada consola por nombre y por posición, y que lo «solo
+    // para este juego» se guarde y se lea igual.
+    if (qa_frames_ == wanted / 2 && qa_.count("mapeo")) {
+        for (const auto& sys : Systems()) {
+            for (int pos = 0; pos < 2; ++pos) {
+                const Mapping m = Input::DefaultMapping(sys, false, pos == 1);
+                std::string line;
+                for (const auto& [id, label] : sys.buttons)
+                    if (m.pad[id] != kPadNone) line += std::string(label) + "=" + Input::PadCodeLabel(m.pad[id], PadFamily::Xbox) + "  ";
+                Log::Info("QA mapeo %s %s: %s", sys.id.c_str(), pos ? "posición" : "nombre", line.c_str());
+            }
+        }
+        const SystemDef& hexa = *SystemById("hexa");
+        Input t;
+        t.SetGame("prueba", "hexa", "");
+        t.SetGameOnly(hexa, true);
+        t.SetStyle(0, hexa, PadStyle::PlayStation);
+        t.SetByPosition(hexa, true);
+        t.Edit(0, hexa).pad[RETRO_DEVICE_ID_JOYPAD_A] = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
+        const std::string d1 = t.GameData();
+        Input u;
+        u.SetGame("prueba", "hexa", d1);
+        const std::string d2 = u.GameData();
+        const auto f = u.FaceIds(0, hexa);
+        Log::Info("QA mapeo juego: %s · %s · estilo %d · rombo %d %d %d %d", d1 == d2 ? "igual" : "DISTINTO", d1.c_str(),
+                  static_cast<int>(u.StyleFor(0, hexa)), f[0], f[1], f[2], f[3]);
+    }
+    // Prueba del control con un mando de mentira (como el TERIOS que le dice a Android X/Y cambiados):
+    // se aprietan abajo, derecha, ARRIBA (para «izquierda»), IZQUIERDA (para «arriba») y los hombros.
+    // Después, apretar el de arriba (lo que manda el botón de la izquierda) tiene que dar la X de Hexa.
+    if (qa_.count("mando_virtual")) {
+        static SDL_JoystickID vj = 0;
+        static SDL_Joystick* joy = nullptr;
+        if (qa_frames_ == 3) {
+            SDL_VirtualJoystickDesc desc;
+            SDL_INIT_INTERFACE(&desc);
+            desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+            desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+            desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            desc.name = "Mando de prueba T12";
+            vj = SDL_AttachVirtualJoystick(&desc);
+            joy = vj ? SDL_OpenJoystick(vj) : nullptr;
+            Log::Info("QA mando virtual: %s", joy ? "conectado" : SDL_GetError());
+        }
+        const int start = std::atoi(qa_["mando_virtual"].c_str());
+        static const int seq[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST,
+                                  SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
+        if (start > 0 && joy) {
+            if (qa_frames_ == start && input_.TestOffer() >= 0) input_.StartPadTest(input_.TestOffer());
+            const int k = qa_frames_ - start - 2;
+            if (k >= 0 && k < 12) SDL_SetJoystickVirtualButton(joy, seq[k / 2], k % 2 == 0);
+            if (k == 14) SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_NORTH, true);
+            if (k == 16) {
+                const SystemDef& hexa = *SystemById("hexa");
+                input_.SetPlayerPad(0, 0);
+                const uint16_t b = input_.LiveButtons(0, hexa);
+                Log::Info("QA prueba del control: botones %u (X de Hexa = %u) · %s", b, 1u << RETRO_DEVICE_ID_JOYPAD_X,
+                          (b & (1u << RETRO_DEVICE_ID_JOYPAD_X)) ? "bien" : "MAL");
+                SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_NORTH, false);
+            }
+        }
+    }
+    if (qa_frames_ == 2 && qa_.count("mas")) ctrl_more_ = true;
+    if (qa_frames_ == 2 && qa_.count("estilo") && sys_) input_.SetStyle(0, *sys_, static_cast<PadStyle>(std::atoi(qa_["estilo"].c_str())));
+    if (qa_frames_ == 2 && qa_.count("estilo") && !sys_)
+        if (const SystemDef* sd = SystemById(ctrl_system_)) input_.SetStyle(0, *sd, static_cast<PadStyle>(std::atoi(qa_["estilo"].c_str())));
     // Ordenar en «Satronho Games» (lo de Android) con toda la biblioteca, para revisarlo en el PC.
     if (qa_frames_ == wanted / 3 && qa_.count("ordenar")) {
         Paths::SetPublicRoot(Paths::FromUtf8(qa_["ordenar"]));
@@ -1421,6 +1500,7 @@ bool App::StartGame(const fs::path& rom) {
               GuideId::Nono, 8);
     }
     current_ = probe;
+    input_.SetGame(probe.key, sys->id, library_.GameOption(probe.key, "controles"));
     game_enter_t_ = ImGui::GetCurrentContext() ? ImGui::GetTime() : 0.0;
     MigrateLegacyStates();
     library_.MarkPlayed(current_.key);
@@ -1488,6 +1568,8 @@ void App::StopGame() {
     // Ranura automática: al volver, «Continuar» sigue justo aquí.
     if (settings_.autosave_exit && core_.GameLoaded() && emu_frames_ > 30) SaveSlot(0, true);
     input_.ClearGameCodes();
+    SaveGameControls();
+    input_.ClearGame();
     RecordSession();
     CommitPlaytime();
     core_.UnloadGame();

@@ -618,6 +618,77 @@ private fun drawPsp(c: Ctx) {
     c.text("START", 456, 274, 9, col(70, 72, 86))
 }
 
+/**
+ * Mandos de hoy para el estilo de control (diseño 640 × 420), como DrawModern en PC. Dibujo propio,
+ * sin logos. `ps` = false: estilo Xbox (palanca izquierda arriba, A/B/X/Y de colores); true: estilo PS5.
+ */
+private fun drawModern(c: Ctx, ps: Boolean) {
+    val dl = c.dl
+    val shell = if (ps) col(232, 233, 240) else col(52, 54, 63)
+    val core = if (ps) col(36, 37, 46) else col(40, 42, 50)
+    val ink = col(150, 152, 166)
+    val gat = if (ps) col(205, 207, 216) else col(64, 66, 76)
+    val gTinta = if (ps) col(70, 72, 84) else col(190, 192, 206)
+    hombro(c, -9, 96f, 236f, 0f, 56f, gat, ESQ_ARRIBA, 14f, if (ps) "L2" else "LT", 15f, gTinta, 13f)
+    hombro(c, -9, 404f, 544f, 0f, 56f, gat, ESQ_ARRIBA, 14f, if (ps) "R2" else "RT", 15f, gTinta, 13f)
+    hombro(c, -9, 100f, 232f, 34f, 84f, gat, ESQ_ARRIBA, 14f, if (ps) "L1" else "LB", 49f, gTinta, 13f)
+    hombro(c, -9, 408f, 540f, 34f, 84f, gat, ESQ_ARRIBA, 14f, if (ps) "R1" else "RB", 49f, gTinta, 13f)
+    fun body(dx: Float, dy: Float, color: Int) {
+        dl.rectFilled(c.P(118 + dx, 66 + dy), c.P(522 + dx, 262 + dy), color, c.L(70))
+        for (side in 0 until 2) {
+            val x0 = if (side == 1) 494f else 146f
+            val x1 = if (side == 1) 552f else 88f
+            for (i in 0..10) {
+                val t = i / 10f
+                dl.circleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t), color)
+            }
+        }
+    }
+    body(5f, 10f, col(0, 0, 0, 80))
+    body(0f, 0f, shell)
+    if (ps) {
+        dl.rectFilled(c.P(222, 86), c.P(418, 250), core, c.L(40))
+        dl.rectFilled(c.P(240, 92), c.P(400, 166), col(48, 49, 60), c.L(14))
+        dl.rect(c.P(240, 92), c.P(400, 166), col(70, 72, 84), c.L(14), c.L(2))
+    }
+    val dp = if (ps) V(150f, 158f) else V(232f, 236f)
+    val ls = if (ps) V(250f, 262f) else V(150f, 158f)
+    val rs = if (ps) V(390f, 262f) else V(408f, 236f)
+    dl.circleFilled(c.P(dp.x, dp.y), c.L(56), if (ps) col(210, 211, 220) else core)
+    dpad(c, dp.x, dp.y, 92f, if (ps) col(236, 237, 243) else col(74, 76, 88), if (ps) col(170, 172, 184) else col(110, 112, 126))
+    val baseStick = if (ps) col(24, 25, 31) else col(28, 29, 35)
+    stick(c, -1, ls.x, ls.y, 42f, 30f, baseStick, col(58, 60, 70))
+    stick(c, -1, rs.x, rs.y, 42f, 30f, baseStick, col(58, 60, 70))
+    fun small(x: Float, y: Float, t: String) {
+        dl.circleFilled(c.P(x, y), c.L(11), if (ps) col(70, 72, 84) else col(28, 29, 35))
+        c.text(t, x, y + 24, 10, ink)
+    }
+    small(if (ps) 222f else 274f, if (ps) 104f else 150f, if (ps) "CREATE" else "VIEW")
+    small(if (ps) 418f else 366f, if (ps) 104f else 150f, if (ps) "OPTIONS" else "MENU")
+    if (!ps) dl.circleFilled(c.P(320, 110), c.L(18), col(70, 72, 84)) // botón guía, sin logo
+    val fx = if (ps) 494f else 490f
+    val fy = 158f
+    val d = 38f
+    dl.circleFilled(c.P(fx, fy), c.L(72), if (ps) col(210, 211, 220) else core)
+    val at = listOf(V(fx, fy + d), V(fx + d, fy), V(fx - d, fy), V(fx, fy - d))
+    val letras = listOf("A", "B", "X", "Y")
+    val colores = listOf(0x52C35A, 0xF0505A, 0x4A9BF0, 0xF5C83C)
+    for (i in 0 until 4) {
+        val m = c.P(at[i].x, at[i].y)
+        dl.circleFilled(V(m.x + c.L(2), m.y + c.L(4)), c.L(20), col(0, 0, 0, 70))
+        dl.circleFilled(m, c.L(20), if (ps) col(44, 45, 54) else col(30, 31, 38))
+        val t = c.L(2.6f)
+        val q = c.L(9)
+        if (!ps) c.text(letras[i], at[i].x, at[i].y, 22, rgb(colores[i]))
+        else when (i) {
+            0 -> { dl.line(V(m.x - q, m.y - q), V(m.x + q, m.y + q), rgb(0x79A6FF), t); dl.line(V(m.x + q, m.y - q), V(m.x - q, m.y + q), rgb(0x79A6FF), t) }
+            1 -> dl.circle(m, q, rgb(0xFF5D70), t)
+            2 -> dl.rect(V(m.x - q * 0.85f, m.y - q * 0.85f), V(m.x + q * 0.85f, m.y + q * 0.85f), rgb(0xF78AD2), 0f, t)
+            else -> dl.tri(V(m.x, m.y - q), V(m.x - q * 1.05f, m.y + q * 0.75f), V(m.x + q * 1.05f, m.y + q * 0.75f), rgb(0x3FD9A2), t)
+        }
+    }
+}
+
 /** Tamaño de diseño de cada control (ancho, alto), como DesignOf en PC. */
 fun disenoControl(forma: String): Pair<Float, Float> = when (forma) {
     "gameboy" -> 300f to 490f
@@ -632,6 +703,7 @@ fun disenoControl(forma: String): Pair<Float, Float> = when (forma) {
     "psp" -> 700f to 300f
     "playstation2" -> 660f to 390f
     "gamecube" -> 640f to 420f
+    "xbox", "ps5" -> 640f to 420f
     else -> 692f to 318f
 }
 
@@ -659,6 +731,8 @@ fun dibujarControl(p: Pintor, forma: String, x: Float, y: Float, ancho: Float, a
         "psp" -> drawPsp(c)
         "playstation2" -> drawPlayStation(c, true)
         "gamecube" -> drawGameCube(c)
+        "xbox" -> drawModern(c, false)
+        "ps5" -> drawModern(c, true)
         else -> drawNes(c)
     }
     return c.zonas
@@ -673,9 +747,14 @@ class Cara(var base: Int = 0x2A2B35, var glifo: Int = 0xF4F2FA, var tipo: Int = 
     }
 }
 
-fun caraDe(sistema: String, nombre: String): Cara {
+/** `estilo`: 0 la cara de la consola, 1 Xbox (letras de colores), 2 PS5 (figuras). */
+fun caraDe(sistema: String, nombre: String, estilo: Int = 0): Cara {
     val l = Cara()
-    if (sistema == "cd" || sistema == "cd2" || sistema == "portatil") {
+    if (estilo == 1) {
+        when (nombre) { "A" -> l.glifo = 0x52C35A; "B" -> l.glifo = 0xF0505A; "X" -> l.glifo = 0x4A9BF0; "Y" -> l.glifo = 0xF5C83C }
+        return l
+    }
+    if (estilo == 2 || sistema == "cd" || sistema == "cd2" || sistema == "portatil") {
         l.base = 0x2B2C36
         when (nombre) {
             "Triángulo" -> { l.tipo = Cara.TRIANGULO; l.glifo = 0x3FD9A2 }
@@ -785,7 +864,7 @@ fun glifo(p: Pintor, c: V, r: Float, l: Cara, etiqueta: String, a: Float, on: Bo
  * id: botón del RetroPad, -1 menú, -2 cruceta, -3 palanca.
  */
 fun botonTactil(p: Pintor, id: Int, etiqueta: String, grupo: String, c: V, r: Float, sistema: String, colorConsola: Int, apretados: Int,
-                palancaX: Float, palancaY: Float, a: Float) {
+                palancaX: Float, palancaY: Float, a: Float, estilo: Int = 0) {
     when {
         id == -1 -> {
             p.circleFilled(c, r, col(10, 8, 18, (150 * a).toInt()))
@@ -850,10 +929,10 @@ fun botonTactil(p: Pintor, id: Int, etiqueta: String, grupo: String, c: V, r: Fl
         }
         else -> {
             val on = id in 0..15 && (apretados shr id) and 1 == 1
-            val l = caraDe(sistema, etiqueta)
+            val l = caraDe(sistema, etiqueta, estilo)
             val cc = V(c.x, c.y + (if (on) r * 0.06f else 0f))
             val lum = ((l.base shr 16) and 0xFF) + ((l.base shr 8) and 0xFF) + (l.base and 0xFF)
-            val brillo = if (l.tipo != Cara.LETRA) l.glifo else if (lum < 200) colorConsola else l.base
+            val brillo = if (l.tipo != Cara.LETRA || estilo == 1) l.glifo else if (lum < 200) colorConsola else l.base
             disco(p, cc, r, l.base, a, on, brillo)
             glifo(p, cc, r, l, etiqueta, a, on)
         }

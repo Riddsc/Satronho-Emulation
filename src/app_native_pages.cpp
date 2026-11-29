@@ -389,6 +389,11 @@ std::string App::NativeSettingsJson() {
         subtitle = sd ? Tr(sd->full) : "";
         icon = "ajustes_juego";
         NativeGameRecord(p, game);
+        if (sd && !sd->external) {
+            // Estilo de control de este juego (con el juego abierto o no).
+            if (!in_game_) UseGameControlsOf(game.key);
+            if (input_.HasGame(*sd)) NativeStyleBlock(p, *sd, true);
+        }
         if (!sd || !sd->external) p.Section("Solo para este juego", "Lo demás sigue como la consola.");
         if (sd && sd->id == "cd") {
             const bool normal = library_.GameOption(game.key, "mando") == "normal";
@@ -479,13 +484,20 @@ void App::NativePageControls(NPage& p) {
         if (SystemById(v)) ctrl_system_ = v;
         input_.CancelCapture();
     });
-    const int tab = ctrl_tab_ <= 0 ? 0 : ctrl_tab_ >= kCtrlHotkeys ? 2 : 1;
-    p.Tabs("pestana", tab, {"General", "Jugadores", "Atajos"}, [this](int v) {
-        ctrl_tab_ = v <= 0 ? 0 : v >= 2 ? kCtrlHotkeys : std::max(ctrl_last_player_, 1);
+    // Fuera de un juego, Controles edita lo de la consola (no lo de un juego que se miró antes).
+    if (!in_game_) UseGameControlsOf("");
+    // Pestañas: Estilo · General · Jugadores · Atajos.
+    const int tab = ctrl_tab_ == kCtrlStyle ? 0 : ctrl_tab_ <= 0 ? 1 : ctrl_tab_ == kCtrlHotkeys ? 3 : 2;
+    p.Tabs("pestana", tab, {"Estilo", "General", "Jugadores", "Atajos"}, [this](int v) {
+        ctrl_tab_ = v <= 0 ? kCtrlStyle : v == 1 ? 0 : v >= 3 ? kCtrlHotkeys : std::max(ctrl_last_player_, 1);
         input_.CancelCapture();
         input_.CancelClaim();
     });
-    if (tab == 1) {
+    if (tab == 0) {
+        NativeStyleBlock(p, *sys, false);
+        return;
+    }
+    if (tab == 2) {
         std::vector<std::string> js;
         for (int pl = 0; pl < CtrlPlayersShown(); ++pl) js.push_back(std::to_string(pl + 1));
         p.Tabs("jugador", ctrl_tab_ - 1, js, [this](int v) {
@@ -494,7 +506,7 @@ void App::NativePageControls(NPage& p) {
             input_.CancelCapture();
         });
     }
-    if (tab == 0) {
+    if (tab == 1) {
         p.Section("Mandos");
         p.Slider("zona", "Zona muerta de las palancas", "Cuánto hay que mover la palanca para que cuente.", input_.deadzone * 100, 5, 60, 1, "%.0f %%",
                  [this](float v) { input_.deadzone = v / 100.0f; SaveConfig(); });
@@ -523,9 +535,9 @@ void App::NativePageControls(NPage& p) {
         }
         return;
     }
-    if (tab == 2) {
+    if (tab == 3) {
         p.Section("Atajos", "Funciones de Satronho con un botón del mando. Toca uno y aprieta el botón que quieras.");
-        const PadFamily fam = input_.Gamepads().empty() ? PadFamily::Generic : input_.FamilyOfSlot(input_.Gamepads().front().slot);
+        const PadFamily fam = input_.LabelFamily(0, *sys);
         for (int h = 0; h < static_cast<int>(Hotkey::Count); ++h) {
             const bool cap = input_.capture.hotkey && input_.capture.button == h;
             const int code = input_.hk_pad[h];
@@ -553,10 +565,10 @@ void App::NativePageControls(NPage& p) {
             SaveConfig();
         }, "mando");
     }
+    if (input_.GameOnly(*sys)) p.Info(TrFmt("Solo para %s", StyleGameTitle().c_str()), "Lo que cambies aquí queda solo para este juego.", "ajustes_juego");
     // El control grande al centro y las asignaciones alrededor.
     const Mapping& m = input_.Edit(player, *sys);
-    const int slot = input_.players[player].pad;
-    const PadFamily fam = slot >= 0 ? input_.FamilyOfSlot(slot) : PadFamily::Generic;
+    const PadFamily fam = input_.LabelFamily(player, *sys);
     const uint16_t live = input_.LiveButtons(player, *sys);
     std::string bs = "[";
     bool first = true;
@@ -605,6 +617,98 @@ void App::NativePageControls(NPage& p) {
              "¿Volver a los botones de fábrica de esta consola?");
     p.Action("borrar", "Borrar todo", "", "borrar", [this, player, sys] { input_.ClearProfile(player, *sys); SaveConfig(); }, "peligro",
              "¿Borrar todas las asignaciones de esta consola?");
+}
+
+// ---------------------------------------------------------------- estilo de control (build 29)
+
+std::string App::StyleGameTitle() {
+    if (in_game_ && current_.key == input_.GameKey()) return current_.title;
+    if (const Game* g = FindGame(input_.GameKey())) return g->title;
+    return Tr("este juego");
+}
+
+void App::UseGameControlsOf(const std::string& key) {
+    if (input_.GameKey() == key) return;
+    SaveGameControls();
+    if (key.empty()) {
+        input_.ClearGame();
+        return;
+    }
+    const Game* g = FindGame(key);
+    if (!g) return;
+    input_.SetGame(key, g->system, library_.GameOption(key, "controles"));
+}
+
+// Tres tarjetas grandes (Original, Xbox, PS5); debajo «Usar solo en este juego» y «Volver al
+// original»; lo demás plegado en «Más opciones». Lo mismo en Controles y en los ajustes de un juego.
+void App::NativeStyleBlock(NPage& p, const SystemDef& sys, bool game_page) {
+    static const char* formas[] = {"nes", "gameboy", "gba", "genesis", "snes", "playstation", "n64", "ds", "saturn", "dreamcast", "psp", "playstation2", "gamecube"};
+    const SystemDef* sp = &sys;
+    const PadStyle st = input_.StyleFor(0, sys);
+    const int slot = input_.players[0].pad;
+    const PadStyle sug = input_.SuggestedStyle(slot);
+    const bool game_only = input_.GameOnly(sys);
+    std::string pad_name;
+    for (const auto& pd : input_.Gamepads())
+        if (pd.slot == slot) pad_name = pd.name;
+    p.Section("Estilo de control", "Cómo se llaman y cómo se ven los botones: en tu control, en la pantalla y en los menús.");
+    const std::string note = pad_name.empty() ? Tr("Sugerido para jugar con el dedo") : TrFmt("Sugerido para %s", pad_name.c_str());
+    p.Raw("{\"tipo\":\"estilos\",\"id\":\"estilo\",\"valor\":" + std::to_string(static_cast<int>(st)) + ",\"sugerido\":" +
+          std::to_string(static_cast<int>(sug)) + ",\"nota\":" + Quote(note) + ",\"forma\":" + Quote(formas[static_cast<int>(sys.layout)]) +
+          ",\"color\":" + Quote(HexColor(sys.color)) + ",\"opciones\":[" + Quote(Tr(PadStyleName(PadStyle::Original))) + "," +
+          Quote(Tr(PadStyleName(PadStyle::Xbox))) + "," + Quote(Tr(PadStyleName(PadStyle::PlayStation))) + "]}");
+    p.setters["estilo"] = [this, sp](const std::string& v) {
+        input_.SetStyle(0, *sp, static_cast<PadStyle>(std::clamp(std::atoi(v.c_str()), 0, 2)));
+        SaveConfig();
+    };
+    if (input_.HasGame(sys)) {
+        p.Toggle("solo_juego", "Usar solo en este juego", TrFmt("Lo que elijas queda solo para %s. Los demás juegos siguen con lo de la consola.", StyleGameTitle().c_str()),
+                 game_only, [this, sp](bool v) {
+                     input_.SetGameOnly(*sp, v);
+                     SaveConfig();
+                 }, "ajustes_juego");
+    }
+    p.Action("original", "Volver al original", game_only ? "Este juego vuelve a lo de la consola." : "La consola vuelve a la cara y los botones de fábrica.",
+             "refrescar", [this, sp, game_only] {
+                 if (game_only) input_.ResetGame(*sp);
+                 else input_.ResetConsole(*sp);
+                 SaveConfig();
+                 Toast(game_only ? "Este juego volvió a lo de la consola." : "Listo: la consola volvió a lo de fábrica.", GuideId::Samy, 3);
+             }, "", game_only ? "¿Este juego vuelve a usar lo de la consola?" : "¿Volver a la cara y los botones de fábrica de esta consola?");
+    p.Action("mas", "Más opciones", "Por nombre o por posición, probar tu control y cambiar botón por botón.", "ajustes",
+             [this] { ctrl_more_ = !ctrl_more_; }, "", "", ctrl_more_ ? Tr("Ocultar") : Tr("Mostrar"));
+    if (!ctrl_more_) return;
+    p.Section("Más opciones");
+    p.Choice("modo", "Cómo se acomodan los botones",
+             "Por nombre: la A de tu control es la A de la consola. Por posición: el botón de la derecha de tu control es el de la derecha de la consola.",
+             input_.ByPosition(sys) ? 1 : 0, {"Por nombre", "Por posición"}, [this, sp](int v) {
+                 input_.SetByPosition(*sp, v == 1);
+                 SaveConfig();
+             }, "mando");
+    if (slot >= 0) {
+        p.Action("probar", "Probar mi control", "Te pido cuatro botones y los hombros, y aprendo dónde está cada uno en tu control. Sirve para controles genéricos.",
+                 "mando", [this, slot] { input_.StartPadTest(slot); }, input_.PadTested(slot) ? "" : "primario", "",
+                 input_.PadTested(slot) ? Tr("Ya lo probé") : input_.PadKnown(slot) ? Tr("Lo conozco") : "");
+        p.Toggle("cambio_ab", "Mi control tiene A y B cambiados", "Si al apretar la A el juego hace lo de la B.", input_.PadSwapped(slot, true),
+                 [this, slot](bool v) {
+                     if (v != input_.PadSwapped(slot, true)) input_.SwapPadButtons(slot, true);
+                     SaveConfig();
+                 }, "mando");
+        p.Toggle("cambio_xy", "Mi control tiene X e Y cambiados", "Si al apretar la X el juego hace lo de la Y.", input_.PadSwapped(slot, false),
+                 [this, slot](bool v) {
+                     if (v != input_.PadSwapped(slot, false)) input_.SwapPadButtons(slot, false);
+                     SaveConfig();
+                 }, "mando");
+    } else {
+        p.Info("Conecta tu control para probarlo", "Por Bluetooth o USB. Si la app no lo conoce, te pide la prueba sola.", "mando");
+    }
+    p.Action("uno_a_uno", "Cambiar botón por botón", game_only ? "Elige qué hace cada botón. Queda solo para este juego." : "Elige qué hace cada botón de tu control.",
+             "mando", [this, sp, game_page] {
+                 ctrl_system_ = sp->id;
+                 ctrl_tab_ = std::max(ctrl_last_player_, 1);
+                 // Desde los ajustes del juego se va a Controles (ahí ya se está: solo cambia la pestaña).
+                 if (game_page) NativeUi::Emit("{\"t\":\"ir\",\"pagina\":\"controles\"}");
+             });
 }
 
 // ---------------------------------------------------------------- conversación con los guías
@@ -765,6 +869,16 @@ bool App::NativeCommandExtra(const std::vector<std::string>& a) {
                     }
                 }).detach();
             }
+        }
+    } else if (cmd == "prueba_mando") {
+        // Prueba del control (build 29): la tarjeta de Kotlin.
+        const std::string sub = arg(1);
+        if (sub == "empezar") input_.StartPadTest(arg(2).empty() ? input_.TestOffer() : std::atoi(arg(2).c_str()));
+        else if (sub == "saltar") input_.SkipTestStep();
+        else if (sub == "cancelar") input_.CancelPadTest();
+        else if (sub == "ahora_no") {
+            input_.DeclineTestOffer();
+            SaveConfig();
         }
     } else if (cmd == "mando_android") {
         // Puente de mandos (como Satronho NX): ver Input::BridgeOffer.

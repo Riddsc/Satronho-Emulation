@@ -2,6 +2,37 @@
   "builds": [
     {
       "version": "Esta build",
+      "fecha": "29 de noviembre de 2026",
+      "titulo": "Estilo de control: juega con la cara de la consola, de Xbox o de PS5, y cualquier control queda bien",
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "texto": "Estilo de control en Controles: tres tarjetas grandes con el dibujo de cada control (la cara original de la consola, Xbox Series S y PS5). Los nombres de los botones en los menús y en la configuración siguen el estilo: LB/RB/LT/RT y View/Menu, o L1/R1/L2/R2 y Create/Options."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "El control en pantalla también cambia de cara: con Xbox, A/B/X/Y con sus colores; con PS5, ✕ ○ □ △. Cada botón manda lo que tenga asignado ese lugar."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Por nombre, de fábrica: la A de tu control es la A de la consola (y en PS5, ✕ = A, ○ = B, □ = X, △ = Y). Si prefieres por posición, está en «Más opciones». Tus botones de antes que seguían como venían de fábrica pasan solos; los que cambiaste se respetan."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Solo para este juego: el estilo y los botones se pueden guardar para un juego, desde Controles con el juego abierto o desde los ajustes del juego. «Volver al original» deja el juego como la consola, o la consola como de fábrica."
+        },
+        {
+          "tipo": "nuevo",
+          "texto": "Prueba del control: si conectas un control que la app no conoce (como muchos genéricos), un guía te pide apretar abajo, derecha, izquierda, arriba y los hombros, y la app aprende dónde está cada botón en ESE control. Se puede repetir en «Más opciones», y si solo tiene A/B o X/Y cambiados hay un arreglo rápido."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "La app sugiere el estilo según tu control y recuerda el que elijas para cada uno."
+        }
+      ]
+    },
+    {
+      "version": "Build 28",
       "fecha": "28 de noviembre de 2026",
       "titulo": "Llegan Satronho CD2 (PS2) y Satronho Cubo (GameCube y Wii), y tus juegos se mueven sin perder nada",
       "cambios": [

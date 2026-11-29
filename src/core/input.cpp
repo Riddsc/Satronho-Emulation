@@ -70,6 +70,39 @@ bool ValidProfileName(const std::string& n) {
     return true;
 }
 
+// Lugares del rombo y los hombros, en el orden de PadFix (abajo, derecha, izquierda, arriba, LB, RB).
+constexpr int kFixCodes[kTestSteps] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
+                                       SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
+
+// Por nombre: el botón de la consola que se llama A va en la A del mando (abajo), B en la B (derecha),
+// X en la X (izquierda) e Y en la Y (arriba). Los turbos de NES/GB/GBA quedan junto a su botón.
+// Genesis y Saturn no: sus A B C / X Y Z van en fila, y repartirlos por letra los desordena.
+void ApplyByName(Mapping& m, const SystemDef& sys) {
+    if (sys.layout == Layout::Genesis || sys.layout == Layout::Saturn) return;
+    static const std::pair<const char*, int> targets[] = {
+        {"A", SDL_GAMEPAD_BUTTON_SOUTH},       {"B", SDL_GAMEPAD_BUTTON_EAST},        {"X", SDL_GAMEPAD_BUTTON_WEST},
+        {"Y", SDL_GAMEPAD_BUTTON_NORTH},       {"A turbo", SDL_GAMEPAD_BUTTON_WEST},  {"B turbo", SDL_GAMEPAD_BUTTON_NORTH},
+    };
+    for (const auto& [name, code] : targets) {
+        int id = -1;
+        for (const auto& [bid, label] : sys.buttons)
+            if (std::string(label) == name) id = bid;
+        if (id < 0 || m.pad[id] == code) continue;
+        // Cambia de lugar con el botón que estaba ahí (así ninguno queda repetido ni se pierde).
+        for (const auto& [bid, label] : sys.buttons) {
+            (void)label;
+            if (bid != id && m.pad[bid] == code) m.pad[bid] = m.pad[id];
+        }
+        m.pad[id] = code;
+    }
+}
+
+std::string JoinInts(const std::array<int, kTestSteps>& v) {
+    std::string s;
+    for (size_t i = 0; i < v.size(); ++i) s += (i ? "," : "") + std::to_string(v[i]);
+    return s;
+}
+
 std::vector<std::string> Split(const std::string& s, char sep) {
     std::vector<std::string> out;
     std::stringstream ss(s);
@@ -79,6 +112,24 @@ std::vector<std::string> Split(const std::string& s, char sep) {
     return out;
 }
 } // namespace
+
+const char* PadStyleName(PadStyle s) {
+    switch (s) {
+    case PadStyle::Xbox: return "Xbox Series S";
+    case PadStyle::PlayStation: return "PS5";
+    default: return "Original de la consola";
+    }
+}
+
+PadFix::PadFix() {
+    for (int i = 0; i < kTestSteps; ++i) code[i] = kFixCodes[i];
+}
+
+bool PadFix::Identity() const {
+    for (int i = 0; i < kTestSteps; ++i)
+        if (code[i] != kFixCodes[i]) return false;
+    return true;
+}
 
 const HotkeyDef& HotkeyInfo(Hotkey h) {
     static const HotkeyDef defs[] = {
@@ -115,7 +166,7 @@ void Input::Init() {
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (int i = 0; i < count; ++i) {
         if (SDL_Gamepad* pad = SDL_OpenGamepad(ids[i])) {
-            pads_.push_back({pad, ids[i], {false, false}, {}});
+            pads_.push_back({pad, ids[i], {false, false}, {}, {}});
             Log::Info("Mando conectado: %s (%s)", SDL_GetGamepadName(pad), FamilyName(FamilyOf(SDL_GetGamepadType(pad))));
         }
     }
@@ -151,7 +202,7 @@ void Input::ResetHotkeys() {
     set(Hotkey::Screens, SDL_SCANCODE_F2, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
 }
 
-Mapping Input::DefaultMapping(const SystemDef& sys, bool keyboard_keys) {
+Mapping Input::DefaultMapping(const SystemDef& sys, bool keyboard_keys, bool by_position) {
     Mapping m;
     auto has = [&](int id) {
         return std::any_of(sys.buttons.begin(), sys.buttons.end(), [&](const auto& b) { return b.first == id; });
@@ -174,7 +225,8 @@ Mapping Input::DefaultMapping(const SystemDef& sys, bool keyboard_keys) {
     m.pad[RETRO_DEVICE_ID_JOYPAD_DOWN] = SDL_GAMEPAD_BUTTON_DPAD_DOWN;
     m.pad[RETRO_DEVICE_ID_JOYPAD_LEFT] = SDL_GAMEPAD_BUTTON_DPAD_LEFT;
     m.pad[RETRO_DEVICE_ID_JOYPAD_RIGHT] = SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-    // Como en las consolas de Nintendo: B a la izquierda/abajo, A a la derecha.
+    // Por posición, como en las consolas de Nintendo: B abajo, A a la derecha (por nombre se acomoda
+    // al final, en ApplyByName).
     m.pad[RETRO_DEVICE_ID_JOYPAD_A] = SDL_GAMEPAD_BUTTON_EAST;
     m.pad[RETRO_DEVICE_ID_JOYPAD_B] = SDL_GAMEPAD_BUTTON_SOUTH;
     m.pad[RETRO_DEVICE_ID_JOYPAD_X] = SDL_GAMEPAD_BUTTON_NORTH;
@@ -251,13 +303,14 @@ Mapping Input::DefaultMapping(const SystemDef& sys, bool keyboard_keys) {
         m.pad[RETRO_DEVICE_ID_JOYPAD_X] = SDL_GAMEPAD_BUTTON_NORTH;           // Y
         m.pad[RETRO_DEVICE_ID_JOYPAD_L] = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;  // Z
     }
+    if (!by_position) ApplyByName(m, sys);
     return m;
 }
 
 std::map<std::string, Mapping>& Input::ProfilesOf(const std::string& sys) {
     auto& p = profiles_[sys];
     if (p.empty()) {
-        if (const SystemDef* def = SystemById(sys)) p[kDefaultProfile] = DefaultMapping(*def, true);
+        if (const SystemDef* def = SystemById(sys)) p[kDefaultProfile] = DefaultMapping(*def, true, ByPosition(*def));
         else p[kDefaultProfile] = Mapping{};
     }
     return p;
@@ -265,11 +318,45 @@ std::map<std::string, Mapping>& Input::ProfilesOf(const std::string& sys) {
 
 void Input::Load(const Ini& ini) {
     profiles_.clear();
+    // Estilo de control (build 29). Va antes de los perfiles: el modo decide los botones de fábrica.
+    style_base_.clear();
+    by_pos_.clear();
+    pad_style_.clear();
+    fixes_.clear();
+    tested_.clear();
+    for (const auto& [k, v] : ini.Values()) {
+        if (k.rfind("estilo.", 0) == 0) {
+            const std::string rest = k.substr(7);
+            const size_t dot = rest.find('.');
+            if (dot == std::string::npos) style_base_[rest] = std::clamp(std::atoi(v.c_str()), 0, 2);
+            else if (rest.substr(dot + 1) == "posicion") by_pos_[rest.substr(0, dot)] = v == "1" || v == "true";
+        } else if (k.rfind("mando.", 0) == 0) {
+            // mando.<guid>.cara / .prueba / .estilo.<consola>
+            const std::string rest = k.substr(6);
+            const size_t dot = rest.find('.');
+            if (dot == std::string::npos) continue;
+            const std::string guid = rest.substr(0, dot), what = rest.substr(dot + 1);
+            if (what == "cara") {
+                const auto parts = Split(v, ',');
+                if (parts.size() != kTestSteps) continue;
+                PadFix f;
+                for (int i = 0; i < kTestSteps; ++i) f.code[i] = std::clamp(std::atoi(parts[i].c_str()), 0, SDL_GAMEPAD_BUTTON_COUNT - 1);
+                fixes_[guid] = f;
+            } else if (what == "prueba") {
+                tested_[guid] = std::atoi(v.c_str());
+            } else if (what.rfind("estilo.", 0) == 0) {
+                pad_style_[guid + "." + what.substr(7)] = std::clamp(std::atoi(v.c_str()), 0, 2);
+            }
+        }
+    }
+    // Hasta la build 28 los botones iban por posición. Los perfiles que seguían como venían de fábrica
+    // pasan a «por nombre»; los que la persona cambió se respetan tal cual.
+    const bool migrate = !ini.GetBool("controles.por_nombre_29", false);
     for (const auto& sys : Systems()) {
         auto& profs = profiles_[sys.id];
         std::vector<std::string> names = Split(ini.Get("perfiles." + sys.id), '|');
         for (const auto& name : names) {
-            Mapping m = DefaultMapping(sys, true);
+            Mapping m = DefaultMapping(sys, true, ByPosition(sys));
             const std::string base = "perfil." + sys.id + "." + name + ".";
             for (const auto& [id, label] : sys.buttons) {
                 (void)label;
@@ -287,6 +374,7 @@ void Input::Load(const Ini& ini) {
                 if (m.pad[RETRO_DEVICE_ID_JOYPAD_L] == kPadNone && m.pad[RETRO_DEVICE_ID_JOYPAD_R] == kPadNone)
                     for (int i = 0; i < 4; ++i) m.pad[cs[i]] = kPadStick + 4 + i;
             }
+            if (migrate && !ByPosition(sys) && m.pad == DefaultMapping(sys, true, true).pad) m.pad = DefaultMapping(sys, true, false).pad;
             profs[name] = m;
         }
         // Migración de las builds 1 y 2 (un solo juego de controles para la NES).
@@ -301,7 +389,7 @@ void Input::Load(const Ini& ini) {
             }
             profs[kDefaultProfile] = m;
         }
-        if (profs.empty()) profs[kDefaultProfile] = DefaultMapping(sys, true);
+        if (profs.empty()) profs[kDefaultProfile] = DefaultMapping(sys, true, ByPosition(sys));
         for (int pl = 0; pl < kPlayers; ++pl) {
             std::string name = ini.Get("jugador." + std::to_string(pl + 1) + ".perfil." + sys.id, kDefaultProfile);
             if (!profs.count(name)) name = profs.begin()->first;
@@ -330,6 +418,8 @@ void Input::Load(const Ini& ini) {
     tilt_invert_y = ini.GetBool("controles.inclinacion.invertir_y", false);
     stick_dpad = ini.GetBool("controles.stick_cruceta", true);
     log_buttons = ini.GetBool("controles.registro", false);
+    RefreshFixes();
+    for (int i = 0; i < static_cast<int>(pads_.size()) && test_offer_ < 0; ++i) OfferTestIfUnknown(i);
 }
 
 void Input::Save(Ini& ini) const {
@@ -337,7 +427,20 @@ void Input::Save(Ini& ini) const {
     std::vector<std::string> stale;
     for (const auto& [k, v] : ini.Values())
         if (k.rfind("perfil.", 0) == 0 || k.rfind("controles.teclado.", 0) == 0 || k.rfind("controles.mando.", 0) == 0) stale.push_back(k);
+    // Lo del estilo también se vuelve a escribir entero (así «Volver al original» borra de verdad).
+    for (const auto& [k, v] : ini.Values())
+        if (k.rfind("estilo.", 0) == 0 || k.rfind("mando.", 0) == 0) stale.push_back(k);
     for (const auto& k : stale) ini.Erase(k);
+    for (const auto& [sys_id, st] : style_base_) ini.SetInt("estilo." + sys_id, st);
+    for (const auto& [sys_id, on] : by_pos_)
+        if (on) ini.SetBool("estilo." + sys_id + ".posicion", true);
+    for (const auto& [gk, st] : pad_style_) {
+        const size_t dot = gk.find('.');
+        if (dot != std::string::npos) ini.SetInt("mando." + gk.substr(0, dot) + ".estilo." + gk.substr(dot + 1), st);
+    }
+    for (const auto& [guid, f] : fixes_) ini.Set("mando." + guid + ".cara", JoinInts(f.code));
+    for (const auto& [guid, t] : tested_) ini.SetInt("mando." + guid + ".prueba", t);
+    ini.SetBool("controles.por_nombre_29", true);
     for (const auto& [sys_id, profs] : profiles_) {
         const SystemDef* sys = SystemById(sys_id);
         if (!sys) continue;
@@ -402,7 +505,17 @@ void Input::SetPlayerProfile(int player, const SystemDef& sys, const std::string
     if (ProfilesOf(sys.id).count(name)) player_profile_[player][sys.id] = name;
 }
 
-Mapping& Input::Edit(int player, const SystemDef& sys) { return ProfilesOf(sys.id)[PlayerProfile(player, sys)]; }
+Mapping& Input::Edit(int player, const SystemDef& sys) {
+    if (GameOnly(sys) && player >= 0 && player < kPlayers) {
+        // Solo para este juego: cada jugador empieza con una copia de lo que tenía en la consola.
+        if (!game_.has[player]) {
+            game_.maps[player] = ProfilesOf(sys.id)[PlayerProfile(player, sys)];
+            game_.has[player] = true;
+        }
+        return game_.maps[player];
+    }
+    return ProfilesOf(sys.id)[PlayerProfile(player, sys)];
+}
 
 bool Input::NewProfile(const SystemDef& sys, const std::string& name, int copy_from_player) {
     auto& profs = ProfilesOf(sys.id);
@@ -432,11 +545,187 @@ void Input::DeleteProfile(const SystemDef& sys, const std::string& name) {
 }
 
 void Input::AutoMapPad(int player, const SystemDef& sys) {
-    const Mapping def = DefaultMapping(sys, false);
+    const Mapping def = DefaultMapping(sys, false, ByPosition(sys));
     Edit(player, sys).pad = def.pad;
 }
 
-void Input::ResetProfile(int player, const SystemDef& sys) { Edit(player, sys) = DefaultMapping(sys, player == 0); }
+void Input::ResetProfile(int player, const SystemDef& sys) { Edit(player, sys) = DefaultMapping(sys, player == 0, ByPosition(sys)); }
+
+// ---------------------------------------------------------------- estilo de control
+
+PadStyle Input::SuggestedStyle(int slot) const {
+    if (!PadAt(slot)) return PadStyle::Original; // con el dedo: la cara de la consola
+    switch (FamilyOfSlot(slot)) {
+    case PadFamily::PlayStation: return PadStyle::PlayStation;
+    case PadFamily::Switch: return PadStyle::Original;
+    default: return PadStyle::Xbox; // Xbox y la mayoría de los genéricos traen A/B/X/Y
+    }
+}
+
+PadStyle Input::StyleFor(int player, const SystemDef& sys) const {
+    if (GameOnly(sys) && game_.style >= 0) return static_cast<PadStyle>(game_.style);
+    const int slot = player >= 0 && player < kPlayers ? players[player].pad : -1;
+    const std::string guid = GuidOfSlot(slot);
+    if (!guid.empty()) {
+        auto it = pad_style_.find(guid + "." + sys.id);
+        if (it != pad_style_.end()) return static_cast<PadStyle>(it->second);
+    }
+    auto it = style_base_.find(sys.id);
+    if (it != style_base_.end()) return static_cast<PadStyle>(it->second);
+    return SuggestedStyle(slot);
+}
+
+bool Input::StyleChosen(const SystemDef& sys) const { return style_base_.count(sys.id) > 0; }
+
+void Input::SetStyle(int player, const SystemDef& sys, PadStyle st) {
+    const int v = static_cast<int>(st);
+    if (GameOnly(sys)) {
+        game_.style = v;
+        return;
+    }
+    style_base_[sys.id] = v;
+    // Se recuerda también para ese mando: al conectarlo otra vez vuelve con su estilo.
+    const std::string guid = GuidOfSlot(player >= 0 && player < kPlayers ? players[player].pad : -1);
+    if (!guid.empty()) pad_style_[guid + "." + sys.id] = v;
+}
+
+PadFamily Input::LabelFamily(int player, const SystemDef& sys) const {
+    switch (StyleFor(player, sys)) {
+    case PadStyle::Xbox: return PadFamily::Xbox;
+    case PadStyle::PlayStation: return PadFamily::PlayStation;
+    default: {
+        const int slot = player >= 0 && player < kPlayers ? players[player].pad : -1;
+        return PadAt(slot) ? FamilyOfSlot(slot) : PadFamily::Xbox;
+    }
+    }
+}
+
+bool Input::ByPosition(const SystemDef& sys) const {
+    if (GameOnly(sys) && game_.by_position >= 0) return game_.by_position == 1;
+    auto it = by_pos_.find(sys.id);
+    return it != by_pos_.end() && it->second;
+}
+
+void Input::SetByPosition(const SystemDef& sys, bool on) {
+    const bool was = ByPosition(sys);
+    if (was == on) return;
+    // Los botones que seguían como venían de fábrica pasan al otro modo; los que la persona cambió se
+    // quedan como están.
+    const Mapping from = DefaultMapping(sys, false, was), to = DefaultMapping(sys, false, on);
+    auto convert = [&](Mapping& m) {
+        Mapping out = m;
+        for (const auto& [id, label] : sys.buttons) {
+            (void)label;
+            if (m.pad[id] == from.pad[id]) out.pad[id] = to.pad[id];
+        }
+        m = out;
+    };
+    if (GameOnly(sys)) {
+        game_.by_position = on ? 1 : 0;
+        for (int pl = 0; pl < kPlayers; ++pl)
+            if (game_.has[pl]) convert(game_.maps[pl]);
+        return;
+    }
+    by_pos_[sys.id] = on;
+    for (auto& [name, m] : ProfilesOf(sys.id)) convert(m);
+}
+
+// Solo para este juego. Se guarda en biblioteca.ini como el ajuste «controles» del juego:
+// «e:<estilo>|p:<posición>|j<N>:<id>.<botón>.<tecla>,…» (todo números).
+void Input::SetGame(const std::string& key, const std::string& sys_id, const std::string& data) {
+    game_ = GameCtl{};
+    game_.key = key;
+    game_.sys = sys_id;
+    if (key.empty() || data.empty()) return;
+    game_.active = true;
+    for (const auto& tok : Split(data, '|')) {
+        const size_t colon = tok.find(':');
+        if (colon == std::string::npos) continue;
+        const std::string what = tok.substr(0, colon), val = tok.substr(colon + 1);
+        if (what == "e") game_.style = std::clamp(std::atoi(val.c_str()), -1, 2);
+        else if (what == "p") game_.by_position = std::clamp(std::atoi(val.c_str()), -1, 1);
+        else if (what.size() >= 2 && what[0] == 'j') {
+            const int pl = std::atoi(what.c_str() + 1);
+            if (pl < 0 || pl >= kPlayers) continue;
+            Mapping m;
+            for (const auto& e : Split(val, ',')) {
+                int id = -1, pad = kPadNone, k = 0;
+                if (std::sscanf(e.c_str(), "%d.%d.%d", &id, &pad, &k) != 3 || id < 0 || id >= 16) continue;
+                m.pad[id] = pad;
+                m.keys[id] = static_cast<SDL_Scancode>(std::clamp(k, 0, static_cast<int>(SDL_SCANCODE_COUNT) - 1));
+            }
+            game_.maps[pl] = m;
+            game_.has[pl] = true;
+        }
+    }
+}
+
+std::string Input::GameData() const {
+    if (game_.key.empty() || !game_.active) return "";
+    const SystemDef* sys = SystemById(game_.sys);
+    std::string s = "e:" + std::to_string(game_.style) + "|p:" + std::to_string(game_.by_position);
+    for (int pl = 0; pl < kPlayers; ++pl) {
+        if (!game_.has[pl] || !sys) continue;
+        s += "|j" + std::to_string(pl) + ":";
+        bool first = true;
+        for (const auto& [id, label] : sys->buttons) {
+            (void)label;
+            s += (first ? "" : ",") + std::to_string(id) + "." + std::to_string(game_.maps[pl].pad[id]) + "." +
+                 std::to_string(static_cast<int>(game_.maps[pl].keys[id]));
+            first = false;
+        }
+    }
+    return s;
+}
+
+void Input::SetGameOnly(const SystemDef& sys, bool on) {
+    if (!HasGame(sys) || game_.active == on) return;
+    if (!on) {
+        ResetGame(sys);
+        return;
+    }
+    // Empieza igual que la consola: mismo estilo, mismo modo y una copia de los botones de cada uno.
+    const PadStyle st = StyleFor(0, sys);
+    const bool pos = ByPosition(sys);
+    game_.active = true;
+    game_.style = static_cast<int>(st);
+    game_.by_position = pos ? 1 : 0;
+    for (int pl = 0; pl < kPlayers; ++pl) game_.has[pl] = false;
+}
+
+void Input::ResetGame(const SystemDef& sys) {
+    if (!HasGame(sys)) return;
+    game_.active = false;
+    game_.style = game_.by_position = -1;
+    for (int pl = 0; pl < kPlayers; ++pl) game_.has[pl] = false;
+}
+
+void Input::ResetConsole(const SystemDef& sys) {
+    style_base_.erase(sys.id);
+    by_pos_.erase(sys.id);
+    for (auto it = pad_style_.begin(); it != pad_style_.end();) {
+        const size_t dot = it->first.find('.');
+        if (dot != std::string::npos && it->first.substr(dot + 1) == sys.id) it = pad_style_.erase(it);
+        else ++it;
+    }
+    // Si este juego tenía lo suyo, también vuelve (lo de la consola es lo de fábrica).
+    ResetGame(sys);
+    for (auto& [name, m] : ProfilesOf(sys.id)) {
+        (void)name;
+        m = DefaultMapping(sys, true, false);
+    }
+}
+
+std::array<int, 4> Input::FaceIds(int player, const SystemDef& sys) {
+    std::array<int, 4> out{-1, -1, -1, -1};
+    const Mapping& m = Edit(player, sys);
+    for (int i = 0; i < 4; ++i)
+        for (const auto& [id, label] : sys.buttons) {
+            (void)label;
+            if (m.pad[id] == kFixCodes[i] && out[i] < 0) out[i] = id;
+        }
+    return out;
+}
 
 void Input::ClearProfile(int player, const SystemDef& sys) { Edit(player, sys) = Mapping{}; }
 
@@ -542,9 +831,11 @@ void Input::HandleEvent(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_ADDED:
         if (slot_of(e.gdevice.which) < 0) {
             if (SDL_Gamepad* pad = SDL_OpenGamepad(e.gdevice.which)) {
-                pads_.push_back({pad, e.gdevice.which, {false, false}, {}});
+                pads_.push_back({pad, e.gdevice.which, {false, false}, {}, {}});
                 Log::Info("Mando conectado: %s (%s)", SDL_GetGamepadName(pad), FamilyName(FamilyOf(SDL_GetGamepadType(pad))));
                 ResolvePads();
+                RefreshFixes();
+                OfferTestIfUnknown(static_cast<int>(pads_.size()) - 1);
             }
         }
         break;
@@ -562,9 +853,18 @@ void Input::HandleEvent(const SDL_Event& e) {
         const int s = slot_of(e.gdevice.which);
         if (s >= 0) {
             Log::Info("Mando desconectado: %s", SDL_GetGamepadName(pads_[s].pad));
+            if (test_.id == pads_[s].id) CancelPadTest();
+            const SDL_JoystickID gone = pads_[s].id;
             SDL_CloseGamepad(pads_[s].pad);
             pads_.erase(pads_.begin() + s);
             ResolvePads();
+            // Las posiciones se corrieron: la prueba y la oferta siguen al mismo mando.
+            test_.slot = -1;
+            for (size_t i = 0; i < pads_.size(); ++i)
+                if (test_.id && pads_[i].id == test_.id) test_.slot = static_cast<int>(i);
+            if (test_offer_ == s) test_offer_ = -1;
+            else if (test_offer_ > s) --test_offer_;
+            (void)gone;
         }
         break;
     }
@@ -591,12 +891,33 @@ void Input::HandleEvent(const SDL_Event& e) {
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
         const int s = slot_of(e.gbutton.which);
+        // Prueba del control: cada botón dice dónde está ese lugar en este mando.
+        if (PadTesting()) {
+            if (s != test_.slot) break;
+            const int real = e.gbutton.button;
+            // La cruceta no es de la cara ni de los hombros, y un botón ya dicho no cuenta dos veces:
+            // se pide otra vez.
+            bool again = real == SDL_GAMEPAD_BUTTON_DPAD_UP || real == SDL_GAMEPAD_BUTTON_DPAD_DOWN ||
+                         real == SDL_GAMEPAD_BUTTON_DPAD_LEFT || real == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+            for (int i = 0; i < test_.step; ++i)
+                if (test_.got[i] == real) again = true;
+            if (again) {
+                test_.repeated = true;
+                break;
+            }
+            test_.repeated = false;
+            test_.got[test_.step++] = real;
+            Greet(s);
+            if (test_.step >= kTestSteps) SkipTestStep(); // termina y guarda
+            break;
+        }
+        const int code = LogicalCode(s, e.gbutton.button);
         const PadFamily fam = FamilyOfSlot(s);
-        Note(std::string(Tr("Mando")) + " " + std::to_string(s + 1) + " · " + PadCodeLabel(e.gbutton.button, fam));
+        Note(std::string(Tr("Mando")) + " " + std::to_string(s + 1) + " · " + PadCodeLabel(code, fam));
         if (Capturing()) {
             if (capture.pad || capture.any) {
                 capture.pad = true;
-                AssignCaptured(SDL_SCANCODE_UNKNOWN, e.gbutton.button);
+                AssignCaptured(SDL_SCANCODE_UNKNOWN, code);
             }
             break;
         }
@@ -609,15 +930,16 @@ void Input::HandleEvent(const SDL_Event& e) {
             Log::Info("Jugador %d tomó el mando %d (%s)", pl + 1, s + 1, SDL_GetGamepadName(pads_[s].pad));
             break;
         }
-        if (GameUses(e.gbutton.button)) break;
+        if (GameUses(code)) break;
         for (int i = 0; i < static_cast<int>(Hotkey::Count); ++i)
-            if (hk_pad[i] == e.gbutton.button && !HotkeyInfo(static_cast<Hotkey>(i)).hold) {
+            if (hk_pad[i] == code && !HotkeyInfo(static_cast<Hotkey>(i)).hold) {
                 presses_.push_back(static_cast<Hotkey>(i));
                 if (static_cast<Hotkey>(i) == Hotkey::Menu) menu_from_keyboard = false;
             }
         break;
     }
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        if (PadTesting()) break;
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
             // Palancas: al pasar del 60 % en una dirección cuentan como «botón» para asignar.
             const int s = slot_of(e.gaxis.which);
@@ -680,7 +1002,31 @@ SDL_Gamepad* Input::PadAt(int slot) const {
     return slot >= 0 && slot < static_cast<int>(pads_.size()) ? pads_[slot].pad : nullptr;
 }
 
-bool Input::PadCodeDown(SDL_Gamepad* pad, int code) const {
+int Input::RealCode(int slot, int code) const {
+    if (slot < 0 || slot >= static_cast<int>(pads_.size())) return code;
+    for (int i = 0; i < kTestSteps; ++i)
+        if (kFixCodes[i] == code) return pads_[slot].fix.code[i];
+    return code;
+}
+
+int Input::LogicalCode(int slot, int real) const {
+    if (slot < 0 || slot >= static_cast<int>(pads_.size())) return real;
+    const PadFix& f = pads_[slot].fix;
+    for (int i = 0; i < kTestSteps; ++i)
+        if (f.code[i] == real) return kFixCodes[i];
+    // Un botón que la prueba no puso en ningún lugar pero cuyo lugar ya lo manda otro: queda tal cual.
+    return real;
+}
+
+void Input::RefreshFixes() {
+    for (size_t i = 0; i < pads_.size(); ++i) {
+        auto it = fixes_.find(GuidOfSlot(static_cast<int>(i)));
+        pads_[i].fix = it != fixes_.end() ? it->second : PadFix{};
+    }
+}
+
+bool Input::PadCodeDown(int slot, int code) const {
+    SDL_Gamepad* pad = PadAt(slot);
     if (!pad || code == kPadNone) return false;
     if (code == kPadLT) return SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) / 32767.0f > kTrigger;
     if (code == kPadRT) return SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) / 32767.0f > kTrigger;
@@ -693,7 +1039,7 @@ bool Input::PadCodeDown(SDL_Gamepad* pad, int code) const {
         const float v = SDL_GetGamepadAxis(pad, ax) / 32767.0f;
         return (dir == 0 || dir == 2) ? v < -0.5f : v > 0.5f;
     }
-    return SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(code));
+    return SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(RealCode(slot, code)));
 }
 
 bool Input::HotkeyHeld(Hotkey h) const {
@@ -701,8 +1047,8 @@ bool Input::HotkeyHeld(Hotkey h) const {
     const bool* ks = SDL_GetKeyboardState(nullptr);
     if (hk_keys[i] != SDL_SCANCODE_UNKNOWN && ks[hk_keys[i]]) return true;
     if (GameUses(hk_pad[i])) return false; // ese botón es del juego (L2/R2 en CD)
-    for (const auto& p : pads_)
-        if (PadCodeDown(p.pad, hk_pad[i])) return true;
+    for (int s = 0; s < static_cast<int>(pads_.size()); ++s)
+        if (PadCodeDown(s, hk_pad[i])) return true;
     return false;
 }
 
@@ -746,7 +1092,7 @@ uint16_t Input::LiveButtons(int player, const SystemDef& sys) {
     if (SDL_Gamepad* pad = PadAt(pc.pad)) {
         for (const auto& [id, label] : sys.buttons) {
             (void)label;
-            if (PadCodeDown(pad, m.pad[id])) bits |= static_cast<uint16_t>(1u << id);
+            if (PadCodeDown(pc.pad, m.pad[id])) bits |= static_cast<uint16_t>(1u << id);
         }
         if (stick_dpad) {
             const float lx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
@@ -773,7 +1119,7 @@ void Input::Update(CoreHost& core, const SystemDef& sys, bool keyboard_enabled) 
             if (m.pad[id] != kPadNone) game_codes_.push_back(m.pad[id]);
         }
     }
-    if (Capturing()) return;
+    if (Capturing() || PadTesting()) return;
     // Turbo a 15 pulsaciones por segundo (2 cuadros presionado, 2 suelto).
     const bool phase = (turbo_tick_++ / 2) % 2 == 0;
     for (int pl = 0; pl < kPlayers; ++pl) {
@@ -1004,6 +1350,105 @@ float Input::Sensor(unsigned id) {
     }
 }
 
+// ---------------------------------------------------------------- prueba del control
+
+const char* Input::TestPrompt(int step) {
+    static const char* prompts[kTestSteps] = {
+        "Aprieta el botón de abajo (de los cuatro de la derecha)", "Ahora el de la derecha", "Ahora el de la izquierda",
+        "Y el de arriba", "El hombro de la izquierda (el de adelante, no el gatillo)", "El hombro de la derecha",
+    };
+    return step >= 0 && step < kTestSteps ? prompts[step] : "";
+}
+
+bool Input::PadKnown(int slot) const {
+    SDL_Gamepad* p = PadAt(slot);
+    if (!p) return false;
+    if (SDL_IsJoystickVirtual(pads_[slot].id)) return false; // puente de Android: SDL no sabe qué es
+    return FamilyOf(SDL_GetGamepadType(p)) != PadFamily::Generic;
+}
+
+bool Input::PadTested(int slot) const {
+    auto it = tested_.find(GuidOfSlot(slot));
+    return it != tested_.end() && it->second == 1;
+}
+
+void Input::OfferTestIfUnknown(int slot) {
+    if (slot < 0 || PadKnown(slot) || PadTesting()) return;
+    const std::string guid = GuidOfSlot(slot);
+    if (guid.empty() || tested_.count(guid)) return; // ya se probó, o dijo «Ahora no»
+    test_offer_ = slot;
+    Log::Info("Mando que no conozco: %s · ofrezco la prueba del control", SDL_GetGamepadName(pads_[slot].pad));
+}
+
+void Input::DeclineTestOffer() {
+    const std::string guid = GuidOfSlot(test_offer_);
+    if (!guid.empty() && !tested_.count(guid)) tested_[guid] = 2;
+    test_offer_ = -1;
+}
+
+void Input::StartPadTest(int slot) {
+    if (!PadAt(slot)) return;
+    CancelCapture();
+    CancelClaim();
+    test_ = PadTest{};
+    test_.slot = slot;
+    test_.id = pads_[slot].id;
+    test_.guid = GuidOfSlot(slot);
+    test_offer_ = -1;
+}
+
+void Input::SkipTestStep() {
+    if (!PadTesting()) return;
+    if (test_.step < kTestSteps) {
+        // Se salta este lugar: queda su botón de siempre, o el primero que sobre si ese ya se usó.
+        auto used = [&](int c) {
+            for (int i = 0; i < test_.step; ++i)
+                if (test_.got[i] == c) return true;
+            return false;
+        };
+        int code = used(kFixCodes[test_.step]) ? -1 : kFixCodes[test_.step];
+        for (int c : kFixCodes)
+            if (code < 0 && !used(c)) code = c;
+        test_.got[test_.step++] = code;
+        test_.repeated = false;
+        if (test_.step < kTestSteps) return;
+    }
+    PadFix f;
+    f.code = test_.got;
+    fixes_[test_.guid] = f;
+    tested_[test_.guid] = 1;
+    const std::string name = SDL_GetGamepadName(pads_[test_.slot].pad) ? SDL_GetGamepadName(pads_[test_.slot].pad) : "Mando";
+    Log::Info("Prueba del control: %s · %s%s", name.c_str(), JoinInts(f.code).c_str(), f.Identity() ? " (como uno normal)" : "");
+    test_note_ = f.Identity() ? TrFmt("Listo: %s tiene los botones donde van.", name.c_str())
+                              : TrFmt("Listo: ya sé dónde está cada botón de %s.", name.c_str());
+    test_ = PadTest{};
+    RefreshFixes();
+}
+
+void Input::CancelPadTest() { test_ = PadTest{}; }
+
+void Input::SwapPadButtons(int slot, bool ab) {
+    const std::string guid = GuidOfSlot(slot);
+    if (guid.empty()) return;
+    PadFix& f = fixes_[guid]; // si no tenía, empieza como uno normal
+    std::swap(f.code[ab ? 0 : 2], f.code[ab ? 1 : 3]);
+    tested_[guid] = 1;
+    RefreshFixes();
+}
+
+bool Input::PadSwapped(int slot, bool ab) const {
+    if (slot < 0 || slot >= static_cast<int>(pads_.size())) return false;
+    const PadFix& f = pads_[slot].fix;
+    return ab ? f.code[0] == kFixCodes[1] && f.code[1] == kFixCodes[0] : f.code[2] == kFixCodes[3] && f.code[3] == kFixCodes[2];
+}
+
+void Input::ForgetPadTest(int slot) {
+    const std::string guid = GuidOfSlot(slot);
+    fixes_.erase(guid);
+    tested_.erase(guid);
+    RefreshFixes();
+}
+
 // ---------------------------------------------------------------- nombres
 
 std::vector<Input::PadInfo> Input::Gamepads() const {
@@ -1036,7 +1481,7 @@ std::string Input::PadCodeLabel(int code, PadFamily f) {
     case SDL_GAMEPAD_BUTTON_EAST: return ps ? "Círculo" : sw ? "A" : "B";
     case SDL_GAMEPAD_BUTTON_WEST: return ps ? "Cuadrado" : sw ? "Y" : "X";
     case SDL_GAMEPAD_BUTTON_NORTH: return ps ? "Triángulo" : sw ? "X" : "Y";
-    case SDL_GAMEPAD_BUTTON_BACK: return ps ? "Share" : sw ? "−" : "View";
+    case SDL_GAMEPAD_BUTTON_BACK: return ps ? "Create" : sw ? "−" : "View";
     case SDL_GAMEPAD_BUTTON_START: return ps ? "Options" : sw ? "+" : "Menu";
     case SDL_GAMEPAD_BUTTON_GUIDE: return ps ? "PS" : sw ? "Home" : "Xbox";
     case SDL_GAMEPAD_BUTTON_LEFT_STICK: return ps ? "L3" : "LS";

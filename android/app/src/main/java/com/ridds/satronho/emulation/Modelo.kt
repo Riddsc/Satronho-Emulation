@@ -32,7 +32,8 @@ data class JuegoActual(
 )
 
 /** Un botón del control en pantalla. x en proporción del ancho; y y r en proporción del alto. */
-data class BotonTactil(val id: Int, val etiqueta: String, val grupo: String, val x: Float, val y: Float, val r: Float)
+/** `cara`: 0 la de la consola, 1 estilo Xbox, 2 estilo PS5 (estilo de control). */
+data class BotonTactil(val id: Int, val etiqueta: String, val grupo: String, val x: Float, val y: Float, val r: Float, val cara: Int = 0)
 
 data class Tactil(
     val visible: Boolean = false, val modo: Int = 0, val opacidad: Float = 0.6f, val vibrar: Boolean = true,
@@ -51,6 +52,9 @@ data class Progreso(
 )
 data class Zip(val titulo: String, val opciones: List<Pair<String, String>>)
 data class Medidor(val texto: String, val esquina: Int, val color: Color, val lento: Boolean)
+/** Prueba del control: la oferta (mando que no se conoce) o el paso en que va. */
+data class PruebaMando(val activa: Boolean, val mando: Int, val nombre: String, val paso: Int, val total: Int, val texto: String,
+                       val otraVez: Boolean, val guia: String)
 
 data class Estado(
     val modo: String = "biblioteca",
@@ -75,6 +79,7 @@ data class Estado(
     val novedadTitulo: String = "",
     val actualizacion: Actualizacion? = null,
     val puente: Set<Int> = emptySet(),
+    val pruebaMando: PruebaMando? = null,
 ) {
     val enJuego get() = modo == "juego"
 }
@@ -160,7 +165,7 @@ object Leer {
             for (i in 0 until arr.length()) {
                 val b = arr.getJSONObject(i)
                 lista.add(BotonTactil(b.optInt("id"), b.optString("etiqueta"), b.optString("grupo"),
-                    b.optDouble("x").toFloat(), b.optDouble("y").toFloat(), b.optDouble("r").toFloat()))
+                    b.optDouble("x").toFloat(), b.optDouble("y").toFloat(), b.optDouble("r").toFloat(), b.optInt("cara")))
             }
             Tactil(tc.optBoolean("visible"), tc.optInt("modo"), tc.optDouble("opacidad", 0.6).toFloat(),
                 tc.optBoolean("vibrar", true), tc.optBoolean("solo4"), lista, tc.optBoolean("editar"))
@@ -208,7 +213,11 @@ object Leer {
             o.optJSONObject("actualizacion")?.let {
                 Actualizacion(it.optInt("build"), it.optInt("actual"), it.optString("estado"), it.optDouble("avance", -1.0).toFloat())
             },
-            o.optJSONArray("puente")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
+            o.optJSONArray("puente")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+            o.optJSONObject("prueba_mando")?.let {
+                PruebaMando(it.optBoolean("activa"), it.optInt("mando"), it.optString("nombre"), it.optInt("paso"), it.optInt("total", 6),
+                    it.optString("texto"), it.optBoolean("otra_vez"), it.optString("guia", "troya"))
+            })
     }
 
     fun biblioteca(texto: String): Biblioteca {

@@ -182,7 +182,7 @@ private fun EditorTactil(tc: Tactil, j: JuegoActual) {
                 val mover = if (b.grupo == grupo) corrido else Offset.Zero
                 val bm = b.copy(x = b.x + mover.x / size.width, y = b.y + mover.y / size.height)
                 botonTactil(Lienzo(this, medidor, fuente), bm.id, bm.etiqueta, bm.grupo, V(bm.x * size.width, bm.y * size.height), bm.r * size.height,
-                    j.sistema, j.color.toArgb(), if (b.grupo == grupo) -1 else 0, 0f, 0f, op)
+                    j.sistema, j.color.toArgb(), if (b.grupo == grupo) -1 else 0, 0f, 0f, op, bm.cara)
             }
         }
         Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 12.dp),
@@ -307,7 +307,7 @@ private fun ControlTactil(tc: Tactil, j: JuegoActual) {
         tc.botones.forEachIndexed { i, b ->
             val pal = if (palancaId == i) palanca else Offset.Zero
             botonTactil(Lienzo(this, medidor, fuente), b.id, b.etiqueta, b.grupo, V(b.x * size.width, b.y * size.height), b.r * size.height,
-                j.sistema, j.color.toArgb(), apretados, pal.x, pal.y, op)
+                j.sistema, j.color.toArgb(), apretados, pal.x, pal.y, op, b.cara)
         }
     }
     // Al salir del juego o esconder el control, nada queda apretado.

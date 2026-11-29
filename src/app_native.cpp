@@ -195,7 +195,14 @@ std::string App::NativeTouchJson() {
     SDL_GetWindowSizeInPixels(window_, &W, &H);
     if (W < H) std::swap(W, H); // el juego siempre va acostado
     if (W <= 0 || H <= 0) return "null";
-    if (W == native_touch_w_ && H == native_touch_h_ && sys_ && native_touch_sys_ == sys_->id && !native_touch_cache_.empty())
+    // El estilo y los botones cambian lo que dice cada botón: entran en la llave de la caché.
+    std::string sig;
+    if (sys_) {
+        sig = sys_->id + "|" + std::to_string(static_cast<int>(input_.StyleFor(0, *sys_)));
+        const Mapping& m = input_.Edit(0, *sys_);
+        for (int c : m.pad) sig += "," + std::to_string(c);
+    }
+    if (W == native_touch_w_ && H == native_touch_h_ && sys_ && native_touch_sys_ == sig && !native_touch_cache_.empty())
         return native_touch_cache_;
     const auto layout = TouchLayout(static_cast<float>(W), static_cast<float>(H));
     std::string s = "[";
@@ -203,14 +210,15 @@ std::string App::NativeTouchJson() {
     for (const auto& b : layout) {
         if (!first) s += ',';
         first = false;
-        s += "{\"id\":" + std::to_string(b.id) + ",\"etiqueta\":" + Quote(b.label ? b.label : "") + ",\"grupo\":" + Quote(b.group ? b.group : "") +
+        s += "{\"id\":" + std::to_string(b.id) + ",\"etiqueta\":" + Quote(b.label) + ",\"grupo\":" + Quote(b.group ? b.group : "") +
+             ",\"cara\":" + std::to_string(b.look) +
              ",\"x\":" + F(b.c.x / W) + ",\"y\":" + F(b.c.y / H) + ",\"r\":" + F(b.r / H) + "}";
     }
     s += "]";
     native_touch_cache_ = s;
     native_touch_w_ = W;
     native_touch_h_ = H;
-    native_touch_sys_ = sys_ ? sys_->id : "";
+    native_touch_sys_ = sig;
     return s;
 }
 
@@ -262,6 +270,20 @@ std::string App::NativeStateJson() {
         native_page_json_.clear();
     }
     s += NativeExtrasJson();
+    // Prueba del control (build 29): la oferta para un mando que no se conoce, o el paso en que va.
+    {
+        const int slot = input_.PadTesting() ? input_.TestSlot() : input_.TestOffer();
+        std::string name;
+        for (const auto& pd : input_.Gamepads())
+            if (pd.slot == slot) name = pd.name;
+        if (slot >= 0 && !name.empty()) {
+            const int step = input_.TestStep();
+            s += ",\"prueba_mando\":{\"activa\":" + std::string(B(input_.PadTesting())) + ",\"mando\":" + std::to_string(slot) +
+                 ",\"nombre\":" + Quote(name) + ",\"paso\":" + std::to_string(step) + ",\"total\":" + std::to_string(kTestSteps) +
+                 ",\"texto\":" + Quote(Tr(Input::TestPrompt(step))) + ",\"otra_vez\":" + B(input_.TestRepeated()) +
+                 ",\"guia\":" + Quote(Guide(StableSpeaker(GuideId::Troya, "prueba del control")).key) + "}";
+        }
+    }
     // Mandos que llegan por el puente (Kotlin les manda sus botones y palancas a C++).
     {
         std::string ids;

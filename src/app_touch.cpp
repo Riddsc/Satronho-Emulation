@@ -64,10 +64,19 @@ struct FaceLook {
     float dx = 0, dy = 0;      // flecha de los botones C (64)
 };
 
-FaceLook LookFor(const std::string& sys, const std::string& name) {
+FaceLook LookFor(const std::string& sys, const std::string& name, int look = 0) {
     FaceLook l;
-    // PlayStation y PSP: botones grafito con las cuatro figuras de colores.
-    if (sys == "cd" || sys == "cd2" || sys == "portatil") {
+    // Estilo Xbox: botones oscuros con la letra de color (A verde, B roja, X azul, Y amarilla).
+    if (look == 1) {
+        l.base = 0x2A2B35;
+        if (name == "A") l.glyph = 0x52C35A;
+        else if (name == "B") l.glyph = 0xF0505A;
+        else if (name == "X") l.glyph = 0x4A9BF0;
+        else if (name == "Y") l.glyph = 0xF5C83C;
+        return l;
+    }
+    // PlayStation, PSP y el estilo PS5: botones grafito con las cuatro figuras de colores.
+    if (look == 2 || sys == "cd" || sys == "cd2" || sys == "portatil") {
         l.base = 0x2B2C36;
         if (name == "Triángulo") { l.kind = FaceLook::Triangle; l.glyph = 0x3FD9A2; }
         else if (name == "Círculo") { l.kind = FaceLook::Circle; l.glyph = 0xFF5D70; }
@@ -336,8 +345,42 @@ std::vector<App::TouchButton> App::TouchLayout(float W, float H) const {
         // tapar el juego).
         if (sys.analog && sys.id != "n64") out.push_back({{c.x + u * 1.15f, c.y + u * 2.05f}, u * 0.75f, -3, "", "izq"});
     }
-    // Derecha: los botones de acción en las mismas filas que en Controles.
-    {
+    // Estilo de control (build 29): con Xbox o PS5 los botones de acción son el rombo de ese mando
+    // (abajo, derecha, izquierda, arriba) y cada uno manda lo que tenga asignado ese lugar; los
+    // gatillos, Select y Start llevan sus nombres (LB, View, Options…).
+    Input& in = const_cast<Input&>(input_);
+    const PadStyle style = in.StyleFor(0, sys);
+    const int look = style == PadStyle::Xbox ? 1 : style == PadStyle::PlayStation ? 2 : 0;
+    const Mapping& map = in.Edit(0, sys);
+    const PadFamily fam = look == 2 ? PadFamily::PlayStation : PadFamily::Xbox;
+    auto styled = [&](int id, const char* name) -> std::string {
+        if (!look || id < 0 || id >= 16) return name;
+        const int code = map.pad[id];
+        if (code == kPadNone || IsStickCode(code)) return name;
+        return Input::PadCodeLabel(code, fam);
+    };
+    if (look) {
+        const ImVec2 o = off("der");
+        const std::array<int, 4> ids = in.FaceIds(0, sys);
+        static const char* xbox[4] = {"A", "B", "X", "Y"};
+        static const char* ps[4] = {"Cruz", "Círculo", "Cuadrado", "Triángulo"};
+        const float br = u * 0.70f, d = br * 1.38f;
+        const ImVec2 c(W - W * 0.035f - u * 1.7f + o.x, H * 0.62f + o.y);
+        const ImVec2 at[4] = {{c.x, c.y + d}, {c.x + d, c.y}, {c.x - d, c.y}, {c.x, c.y - d}};
+        for (int i = 0; i < 4; ++i)
+            if (ids[i] >= 0) out.push_back({at[i], br, ids[i], look == 1 ? xbox[i] : ps[i], "der", look});
+        // Los que no caben en el rombo (C de la 64, Z de la Genesis…) van en fila arriba, como en la consola.
+        std::vector<int> extra;
+        for (const auto& row : sys.face)
+            for (int id : row)
+                if (std::find(ids.begin(), ids.end(), id) == ids.end()) extra.push_back(id);
+        const float er = u * 0.5f;
+        for (size_t i = 0; i < extra.size(); ++i) {
+            const float x = c.x + (static_cast<float>(i) - (extra.size() - 1) * 0.5f) * er * 2.3f;
+            out.push_back({{x, c.y - d - br - er * 1.6f}, er, extra[i], ButtonName(sys, extra[i]), "der"});
+        }
+    } else {
+        // Derecha: los botones de acción en las mismas filas que en Controles.
         const ImVec2 o = off("der");
         const auto& rows = sys.face;
         const int nrows = static_cast<int>(rows.size());
@@ -364,7 +407,7 @@ std::vector<App::TouchButton> App::TouchLayout(float W, float H) const {
             const ImVec2 o = off(left ? "gat_izq" : "gat_der");
             const int idx = left ? li++ : ri++;
             const float x = left ? W * 0.035f + u * 0.95f + idx * u * 2.05f : W - W * 0.035f - u * 0.95f - idx * u * 2.05f;
-            out.push_back({{x + o.x, H * 0.16f + o.y}, u * 0.62f, b, name, left ? "gat_izq" : "gat_der"});
+            out.push_back({{x + o.x, H * 0.16f + o.y}, u * 0.62f, b, styled(b, name), left ? "gat_izq" : "gat_der"});
         }
     }
     // Select y Start, y el botón de menú. Acostado (lo normal), van a los costados, entre los gatillos y
@@ -382,7 +425,7 @@ std::vector<App::TouchButton> App::TouchLayout(float W, float H) const {
             } else {
                 c = ImVec2(W * 0.5f + (i - (n - 1) * 0.5f) * u * 1.9f, H - u * 0.75f);
             }
-            out.push_back({{c.x + o.x, c.y + o.y}, u * 0.5f, sys.center[i], ButtonName(sys, sys.center[i]), "centro"});
+            out.push_back({{c.x + o.x, c.y + o.y}, u * 0.5f, sys.center[i], styled(sys.center[i], ButtonName(sys, sys.center[i])), "centro"});
         }
     }
     if (landscape) out.push_back({{W - W * 0.035f - u * 2.75f, H * 0.33f}, u * 0.42f, -1, "", "menu"});
@@ -584,19 +627,19 @@ void App::DrawTouchPad() {
             const float hw = r * 1.45f, hh = r * 0.62f;
             const ImVec2 cc(c.x, c.y + (on ? hh * 0.08f : 0));
             DrawPill(dl, cc, hw, hh, 0x2C2D38, a, on, col);
-            if (*b.label)
+            if (!b.label.empty())
                 DrawLabel(dl, cc, std::min(hh * 1.05f, S(22)), hw * 1.6f, IM_COL32(244, 242, 250, static_cast<int>(255 * (on ? 1.0f : std::max(a, 0.6f)))),
-                          IM_COL32(0, 0, 0, static_cast<int>(70 * (on ? 1.0f : a))), Tr(b.label));
+                          IM_COL32(0, 0, 0, static_cast<int>(70 * (on ? 1.0f : a))), Tr(b.label.c_str()));
             continue;
         }
         // Botones de acción con el color y la figura de cada consola.
-        const FaceLook look = LookFor(sys_->id, b.label);
+        const FaceLook look = LookFor(sys_->id, b.label, b.look);
         const ImVec2 cc(c.x, c.y + (on ? r * 0.06f : 0));
         // El brillo al apretar: el color del botón, o el de su figura/consola si el botón es oscuro.
         const unsigned lum = ((look.base >> 16) & 0xFF) + ((look.base >> 8) & 0xFF) + (look.base & 0xFF);
-        const unsigned glow = look.kind != FaceLook::Letter ? look.glyph : lum < 200 ? col : look.base;
+        const unsigned glow = look.kind != FaceLook::Letter || b.look == 1 ? look.glyph : lum < 200 ? col : look.base;
         DrawDisc(dl, cc, r, look.base, a, on, glow);
-        DrawGlyph(dl, cc, r, look, b.label, a, on);
+        DrawGlyph(dl, cc, r, look, b.label.c_str(), a, on);
     }
     if (touch_edit_) DrawTouchEditor(layout, sx, sy);
 }

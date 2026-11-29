@@ -58,6 +58,20 @@ const HotkeyDef& HotkeyInfo(Hotkey h);
 
 enum class PadFamily { Xbox, PlayStation, Switch, Generic };
 
+// Estilo de control (build 29): qué nombres y qué cara se ven. Original = los botones de la consola;
+// Xbox = A/B/X/Y, LB/RB/LT/RT, View/Menu; PS5 = ✕○□△, L1/R1/L2/R2, Create/Options.
+enum class PadStyle { Original = 0, Xbox = 1, PlayStation = 2 };
+const char* PadStyleName(PadStyle s);
+
+// Lo que aprendió la «prueba del control»: qué botón le dice a la app cada lugar de ESE control.
+// Orden de los lugares: abajo, derecha, izquierda, arriba, hombro izquierdo, hombro derecho.
+struct PadFix {
+    std::array<int, 6> code{};
+    PadFix();
+    bool Identity() const;
+};
+constexpr int kTestSteps = 6;
+
 class Input {
 public:
     static constexpr int kPlayers = 8; // CoreHost::kPorts
@@ -79,8 +93,57 @@ public:
     bool NewProfile(const SystemDef& sys, const std::string& name, int copy_from_player);
     bool RenameProfile(const SystemDef& sys, const std::string& from, const std::string& to);
     void DeleteProfile(const SystemDef& sys, const std::string& name);
-    static Mapping DefaultMapping(const SystemDef& sys, bool keyboard_keys);
+    // by_position = false (de fábrica): la A del mando es la A de la consola (por nombre).
+    static Mapping DefaultMapping(const SystemDef& sys, bool keyboard_keys, bool by_position = false);
     void AutoMapPad(int player, const SystemDef& sys);
+
+    // ---- Estilo de control (build 29)
+    // El que se ve ahora para ese jugador: el del juego si tiene uno propio; si no, el que se eligió
+    // para su mando; si no, el de la consola; si no, el que sugiere su mando.
+    PadStyle StyleFor(int player, const SystemDef& sys) const;
+    PadStyle SuggestedStyle(int slot) const;
+    bool StyleChosen(const SystemDef& sys) const; // ¿la persona eligió uno para la consola?
+    void SetStyle(int player, const SystemDef& sys, PadStyle s);
+    PadFamily LabelFamily(int player, const SystemDef& sys) const; // con qué nombres se muestran los botones
+    // Por nombre (de fábrica) o por posición.
+    bool ByPosition(const SystemDef& sys) const;
+    void SetByPosition(const SystemDef& sys, bool on);
+    // Solo para este juego: el estilo, el modo y los botones se guardan aparte para ese juego.
+    void SetGame(const std::string& key, const std::string& sys_id, const std::string& data);
+    void ClearGame() { SetGame("", "", ""); }
+    const std::string& GameKey() const { return game_.key; }
+    bool GameOnly(const SystemDef& sys) const { return game_.active && game_.sys == sys.id; }
+    bool HasGame(const SystemDef& sys) const { return !game_.key.empty() && game_.sys == sys.id; }
+    void SetGameOnly(const SystemDef& sys, bool on);
+    std::string GameData() const; // para biblioteca.ini (ajuste «controles»), vacío si no tiene
+    // «Volver al original»: el juego vuelve a lo de la consola; la consola, a lo de fábrica.
+    void ResetGame(const SystemDef& sys);
+    void ResetConsole(const SystemDef& sys);
+    // El botón del RetroPad que manda cada lugar del rombo (abajo, derecha, izquierda, arriba) según
+    // los botones del jugador; -1 si no hay. Lo usa el control en pantalla con estilo Xbox o PS5.
+    std::array<int, 4> FaceIds(int player, const SystemDef& sys);
+
+    // ---- Prueba del control (build 29)
+    // Para mandos que la app no conoce: se aprieta abajo, derecha, izquierda, arriba y los hombros,
+    // y la app aprende dónde está cada botón en ESE control (se guarda por su identidad).
+    void StartPadTest(int slot);
+    void SkipTestStep();
+    void CancelPadTest();
+    bool PadTesting() const { return test_.slot >= 0; }
+    int TestSlot() const { return test_.slot; }
+    int TestStep() const { return test_.step; }
+    bool TestRepeated() const { return test_.repeated; }
+    static const char* TestPrompt(int step);
+    std::string TakeTestNote() { std::string c; c.swap(test_note_); return c; }
+    // Mando nuevo que no se conoce: la app ofrece la prueba (-1 si no hay nada que ofrecer).
+    int TestOffer() const { return test_offer_; }
+    void DeclineTestOffer(); // «Ahora no»: no vuelve a preguntar por ese mando
+    bool PadKnown(int slot) const;  // DualSense, Xbox… (se reconocen solos)
+    bool PadTested(int slot) const; // ya hizo la prueba (o el arreglo rápido)
+    // Arreglo rápido: «este control tiene A/B (o X/Y) cambiados».
+    void SwapPadButtons(int slot, bool ab);
+    bool PadSwapped(int slot, bool ab) const;
+    void ForgetPadTest(int slot);
     void ResetProfile(int player, const SystemDef& sys);
     void ClearProfile(int player, const SystemDef& sys);
 
@@ -189,9 +252,37 @@ private:
         SDL_JoystickID id;
         bool trig[2];
         bool stick[8] = {}; // direcciones de las palancas pasadas del umbral (para asignar)
+        PadFix fix;         // lo que aprendió la prueba del control (si no, el de siempre)
     };
     SDL_Gamepad* PadAt(int slot) const;
-    bool PadCodeDown(SDL_Gamepad* pad, int code) const;
+    bool PadCodeDown(int slot, int code) const;
+    int RealCode(int slot, int code) const;    // lugar de siempre → lo que manda este control
+    int LogicalCode(int slot, int real) const; // al revés
+    void RefreshFixes();
+    void OfferTestIfUnknown(int slot);
+
+    struct GameCtl {
+        std::string key, sys;
+        bool active = false;
+        int style = -1, by_position = -1;
+        Mapping maps[kPlayers];
+        bool has[kPlayers] = {};
+    } game_;
+    std::map<std::string, int> style_base_;  // estilo.<consola>
+    std::map<std::string, bool> by_pos_;     // estilo.<consola>.posicion
+    std::map<std::string, int> pad_style_;   // «<guid>.<consola>» → estilo elegido con ese mando
+    std::map<std::string, PadFix> fixes_;    // <guid> → lo que aprendió la prueba
+    std::map<std::string, int> tested_;      // <guid> → 1 probado, 2 «ahora no»
+    struct PadTest {
+        int slot = -1;
+        SDL_JoystickID id = 0;
+        std::string guid;
+        int step = 0;
+        bool repeated = false;
+        std::array<int, kTestSteps> got{};
+    } test_;
+    std::string test_note_;
+    int test_offer_ = -1;
     std::map<std::string, Mapping>& ProfilesOf(const std::string& sys);
     void AssignCaptured(SDL_Scancode key, int pad_code);
     void Note(const std::string& what);

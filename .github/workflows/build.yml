@@ -196,6 +196,12 @@ jobs:
           rm -rf build-linux/user
           SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SATRONHO_QA="reparto=1;frames=40" timeout 120 build-linux/satronho-emulation
           grep -q "QA reparto: MechaRidds 600, Samy 460, Troya 450, Ñoño 350, Juana 140" build-linux/user/satronho.log || { echo "::error::El reparto de los guías no se cumple"; grep "QA reparto" build-linux/user/satronho.log; exit 1; }
+          # Estilo de control (build 29): «solo para este juego» se guarda y se lee igual, y la prueba del
+          # control arregla un mando con X/Y cambiados (como el TERIOS).
+          rm -rf build-linux/user
+          SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SATRONHO_QA="mapeo=1;page=controles;ctrl=10;mando_virtual=20;frames=60" timeout 120 build-linux/satronho-emulation
+          grep -q "QA mapeo juego: igual" build-linux/user/satronho.log || { echo "::error::Los controles por juego no se guardan bien"; grep "QA mapeo juego" build-linux/user/satronho.log; exit 1; }
+          grep -q "QA prueba del control: .* · bien" build-linux/user/satronho.log || { echo "::error::La prueba del control no arregla el mando"; grep "QA prueba del control" build-linux/user/satronho.log; exit 1; }
           # Desplazamiento: cada pantalla se baja mucho y se mueve de lado, como con el dedo. Si la
           # página crece sin fin o se corre de lado, la app sale con código 2 y no se publica.
           mkdir -p /tmp/juegos-prueba

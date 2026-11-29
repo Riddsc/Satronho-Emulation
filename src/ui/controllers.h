@@ -20,6 +20,9 @@ void DrawControllerMini(ImDrawList* dl, Layout layout, ImVec2 center, float widt
 // Posición de las palancas del mando real (izq. x/y, der. x/y, de -1 a 1): el dibujo las mueve.
 void SetLiveSticks(const float sticks[4]);
 
+// Mando de hoy para el estilo de control (dibujo propio, sin logos): estilo Xbox o PS5 (ps = true).
+void DrawModernPad(ImDrawList* dl, ImVec2 pos, ImVec2 size, bool ps);
+
 // Proporción ancho/alto del dibujo de cada control.
 float ControllerAspect(Layout layout);
 

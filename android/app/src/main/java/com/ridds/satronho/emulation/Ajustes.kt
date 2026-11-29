@@ -382,6 +382,7 @@ private fun Elemento(o: JSONObject) {
             }
         }
         "control" -> ControlGrande(o)
+        "estilos" -> TarjetasEstilo(o)
         "grafica" -> Grafica(o)
         else -> {}
     }
@@ -403,6 +404,50 @@ fun GuiaDice(guia: String, texto: String) {
                 Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             }
         }
+    }
+}
+
+// ------------------------------------------------------------------ Controles: estilo de control
+
+/**
+ * Las tres tarjetas grandes del estilo de control (build 29): la cara original de la consola, Xbox y
+ * PS5, cada una con el dibujo de su control. Tocar una la elige; la sugerida para tu control lleva
+ * la marca dorada.
+ */
+@Composable
+private fun TarjetasEstilo(o: JSONObject) {
+    val cs = MaterialTheme.colorScheme
+    val ops = o.lista("opciones")
+    val v = o.optInt("valor")
+    val sugerido = o.optInt("sugerido", -1)
+    val formas = listOf(o.optString("forma", "nes"), "xbox", "ps5")
+    val medidor = rememberTextMeasurer()
+    val fuente = letras(LocalContext.current.assets)
+    val acento = cs.primary.toArgb()
+    val forma = RoundedCornerShape(16.dp)
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ops.forEachIndexed { i, nombre ->
+                val sel = i == v
+                Surface(
+                    shape = forma, color = if (sel) cs.primary.copy(alpha = 0.14f) else cs.surface,
+                    modifier = Modifier.weight(1f).border(if (sel) 2.dp else 1.dp, if (sel) cs.primary else cs.outlineVariant, forma)
+                        .clip(forma).clickable { SatronhoUi.orden("ajuste|estilo|$i") },
+                ) {
+                    Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.fillMaxWidth().aspectRatio(1.45f)) {
+                            dibujarControl(Lienzo(this, medidor, fuente), formas.getOrElse(i) { "nes" }, 0f, 0f, size.width, size.height, 0, -1, 0f, acento)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(nombre, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (sel) cs.primary else cs.onSurface, textAlign = TextAlign.Center, maxLines = 2)
+                        if (i == sugerido) Text(t("Sugerido"), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD166))
+                    }
+                }
+            }
+        }
+        val nota = o.optString("nota")
+        if (nota.isNotEmpty()) Text(nota, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

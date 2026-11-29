@@ -124,6 +124,7 @@ void App::DrawUi() {
         DrawGameLayer();
         DrawGameOverlay();
         DrawGameSettings();
+        DrawPadTestCard();
         DrawSlowPrompt();
         DrawToasts();
         if (!pending_start_.empty() && !native) DrawLoading();
@@ -208,6 +209,7 @@ void App::DrawUi() {
     if (!pending_start_.empty()) DrawLoading();
     DrawArchivePicker();
     DrawGameSettings();
+    DrawPadTestCard();
     DrawUnpack();
     DrawDataMove();
     DrawBrowser();
@@ -1075,6 +1077,15 @@ void App::DrawGameSettings() {
             RowBegin("Resolución", "Más alta se ve más nítido pero pide más a la tarjeta gráfica.");
             if (ComboStyled("##res_juego", &cur, labels, S(240))) library_.SetGameOption(g.key, "res", cur > 0 ? std::to_string(steps[cur - 1]) : "");
             RowEnd();
+        }
+        if (!sys->external) {
+            // Estilo de control de este juego (con el juego abierto o no).
+            any = true;
+            if (!in_game_) UseGameControlsOf(g.key);
+            if (input_.HasGame(*sys)) {
+                ImGui::Dummy({0, S(4)});
+                DrawStyleChooser(*sys, true);
+            }
         }
         if (!any) Muted("Esta consola todavía no tiene ajustes propios por juego.", 14);
         else if (in_game_ && current_.key == g.key && (sys->gpu))
@@ -1957,7 +1968,7 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
     ImGui::PushID(player);
     PlayerConfig& pc = input_.players[player];
     const auto pads = input_.Gamepads();
-    const PadFamily family = input_.FamilyOfSlot(pc.pad);
+    const PadFamily family = input_.LabelFamily(player, sys);
     bool changed = false;
     // Lo siguiente va al lado si cabe; si no (celular en vertical), en la línea de abajo.
     auto next = [](float w, float gap) {
@@ -2445,8 +2456,9 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
         ImGui::Dummy({0, S(8)});
     }
 
-    Muted(Fmt("Nombres de botones como en un mando %s. Clic derecho en una casilla la deja vacía.",
-              family == PadFamily::PlayStation ? "PlayStation" : family == PadFamily::Switch ? "de Switch" : "Xbox")
+    if (input_.GameOnly(sys)) Muted(Fmt("Solo para %s: lo que cambies aquí queda solo para este juego.", StyleGameTitle().c_str()).c_str(), 13.5f);
+    Muted(Fmt("Nombres de botones como en un mando %s (se cambia en «Estilo de control»). Clic derecho en una casilla la deja vacía.",
+              family == PadFamily::PlayStation ? "PS5" : family == PadFamily::Switch ? "de Switch" : "Xbox")
               .c_str(),
           13.5f);
     static bool was_capturing = false;
@@ -2457,13 +2469,200 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
     ImGui::PopID();
 }
 
+// ---------------------------------------------------------------- estilo de control (build 29)
+
+// Tres tarjetas grandes con el dibujo del control (Original, Xbox, PS5); debajo «Usar solo en este
+// juego» y «Volver al original»; lo demás plegado en «Más opciones».
+void App::DrawStyleChooser(const SystemDef& sys, bool compact) {
+    ImGui::PushID("estilo");
+    bool changed = false;
+    const PadStyle st = input_.StyleFor(0, sys);
+    const int slot = input_.players[0].pad;
+    const PadStyle sug = input_.SuggestedStyle(slot);
+    const bool game_only = input_.GameOnly(sys);
+    std::string pad_name;
+    for (const auto& pd : input_.Gamepads())
+        if (pd.slot == slot) pad_name = pd.name;
+    Heading("Estilo de control", compact ? 16 : 18);
+    Muted("Cómo se llaman y cómo se ven los botones: en tu control, en la pantalla y en los menús.", 13.5f);
+    ImGui::Dummy({0, S(8)});
+    // Las tres tarjetas.
+    const float W = ImGui::GetContentRegionAvail().x;
+    const float gap = S(12);
+    const float cw = (W - gap * 2) / 3.0f;
+    const float ch = std::clamp(cw * 0.78f, S(130), S(250));
+    const ImVec2 o = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    for (int i = 0; i < 3; ++i) {
+        ImGui::PushID(i);
+        const ImVec2 p(o.x + i * (cw + gap), o.y);
+        ImGui::SetCursorScreenPos(p);
+        if (ImGui::InvisibleButton("##tarjeta", {cw, ch})) {
+            input_.SetStyle(0, sys, static_cast<PadStyle>(i));
+            changed = true;
+        }
+        const bool hov = ImGui::IsItemHovered(), sel = static_cast<int>(st) == i;
+        dl->AddRectFilled(p, {p.x + cw, p.y + ch}, U32(sel ? Color::Accent : Color::Surface, sel ? 0.16f : hov ? 1.0f : 0.85f), S(16));
+        dl->AddRect(p, {p.x + cw, p.y + ch}, U32(sel ? Color::Accent : hov ? Color::Muted : Color::Border), S(16), sel ? S(2.5f) : 1.0f);
+        const ImVec2 dp(p.x + S(12), p.y + S(12)), ds(cw - S(24), ch - S(60));
+        if (i == 0) DrawController(dl, sys.layout, dp, ds, 0, -1, {-1e5f, -1e5f});
+        else DrawModernPad(dl, dp, ds, i == 2);
+        {
+            FontScope f(GetFonts().semibold, compact ? 13.5f : 15);
+            const char* t = Tr(PadStyleName(static_cast<PadStyle>(i)));
+            const float tw = ImGui::CalcTextSize(t).x;
+            dl->AddText({p.x + (cw - tw) * 0.5f, p.y + ch - S(44)}, U32(sel ? Color::Accent : Color::Text), t);
+        }
+        if (static_cast<int>(sug) == i) {
+            FontScope f(GetFonts().medium, 11.5f);
+            const std::string t = pad_name.empty() ? Tr("Sugerido para el dedo") : Tr("Sugerido para tu control");
+            const float tw = ImGui::CalcTextSize(t.c_str()).x;
+            dl->AddText({p.x + (cw - tw) * 0.5f, p.y + ch - S(22)}, U32(Color::Gold), t.c_str());
+        }
+        if (sel) DrawIcon(dl, Icon::Check, {p.x + cw - S(18), p.y + S(18)}, S(16), U32(Color::Accent));
+        ImGui::PopID();
+    }
+    ImGui::SetCursorScreenPos({o.x, o.y + ch + S(12)});
+    // Solo para este juego y volver al original.
+    if (input_.HasGame(sys)) {
+        bool only = game_only;
+        RowBegin("Usar solo en este juego", Fmt("Lo que elijas queda solo para %s. Los demás juegos siguen con lo de la consola.", StyleGameTitle().c_str()).c_str());
+        if (Toggle("##solo_juego", &only)) {
+            input_.SetGameOnly(sys, only);
+            changed = true;
+        }
+        RowEnd();
+    }
+    if (Button("Volver al original", ButtonKind::Ghost, {0, S(38)}, Icon::Refresh, true)) {
+        if (game_only) input_.ResetGame(sys);
+        else input_.ResetConsole(sys);
+        changed = true;
+        Toast(game_only ? "Este juego volvió a lo de la consola." : "Listo: la consola volvió a lo de fábrica.", GuideId::Samy, 3);
+    }
+    if (ImGui::IsItemHovered())
+        HelpTooltip(game_only ? "Este juego vuelve a usar lo de la consola." : "La consola vuelve a la cara y los botones de fábrica.");
+    ImGui::SameLine(0, S(10));
+    if (Button(ctrl_more_ ? "Menos opciones" : "Más opciones", ButtonKind::Ghost, {0, S(38)}, ctrl_more_ ? Icon::ChevronDown : Icon::ChevronRight, true))
+        ctrl_more_ = !ctrl_more_;
+    if (ctrl_more_) {
+        ImGui::Dummy({0, S(6)});
+        int mode = input_.ByPosition(sys) ? 1 : 0;
+        RowBegin("Cómo se acomodan los botones",
+                 "Por nombre: la A de tu control es la A de la consola. Por posición: el botón de la derecha de tu control es el de la derecha de la consola.");
+        if (Segmented("##modo", &mode, {"Por nombre", "Por posición"}, S(280))) {
+            input_.SetByPosition(sys, mode == 1);
+            changed = true;
+        }
+        RowEnd();
+        if (slot >= 0) {
+            RowBegin("Probar mi control", input_.PadTested(slot) ? "Ya lo probé. Si algo sigue cambiado, pruébalo otra vez."
+                                          : "Te pido cuatro botones y los hombros, y aprendo dónde está cada uno en tu control. Sirve para controles genéricos.");
+            if (Button("Probar", ButtonKind::Secondary, {0, 0}, Icon::Gamepad, true)) input_.StartPadTest(slot);
+            RowEnd();
+            bool ab = input_.PadSwapped(slot, true), xy = input_.PadSwapped(slot, false);
+            RowBegin("Mi control tiene A y B cambiados", "Si al apretar la A el juego hace lo de la B.");
+            if (Toggle("##ab", &ab)) {
+                input_.SwapPadButtons(slot, true);
+                changed = true;
+            }
+            RowEnd();
+            RowBegin("Mi control tiene X e Y cambiados", "Si al apretar la X el juego hace lo de la Y.");
+            if (Toggle("##xy", &xy)) {
+                input_.SwapPadButtons(slot, false);
+                changed = true;
+            }
+            RowEnd();
+        } else {
+            Muted("Conecta tu control para probarlo. Si la app no lo conoce, te pide la prueba sola.", 13.5f);
+        }
+        if (Button("Cambiar botón por botón", ButtonKind::Secondary, {0, S(38)}, Icon::Gamepad, true)) {
+            ctrl_system_ = sys.id;
+            ctrl_tab_ = std::max(ctrl_last_player_, 1);
+            if (!game_settings_.key.empty()) {
+                // Desde los ajustes del juego: se cierra la ventana y se abre Controles con lo de ese juego.
+                game_settings_ = Game{};
+                if (in_game_) overlay_page_ = static_cast<int>(Page::Controls);
+                else page_ = Page::Controls;
+            }
+        }
+    }
+    if (changed) SaveConfig();
+    ImGui::PopID();
+}
+
+// La tarjeta de la prueba del control: la oferta (mando nuevo que no se conoce) o el paso en que va.
+void App::DrawPadTestCard() {
+    if (NativeMode()) return; // en el celular la dibuja Kotlin
+    const int slot = input_.PadTesting() ? input_.TestSlot() : input_.TestOffer();
+    std::string name;
+    for (const auto& pd : input_.Gamepads())
+        if (pd.slot == slot) name = pd.name;
+    if (slot < 0 || name.empty()) return;
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float w = std::min(S(460), vp->Size.x - S(32));
+    ImGui::SetNextWindowPos({vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y - S(24)}, ImGuiCond_Always, {0.5f, 1.0f});
+    ImGui::SetNextWindowSize({w, 0});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {S(20), S(18)});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(20));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, V4(Color::Bg));
+    ImGui::PushStyleColor(ImGuiCol_Border, V4(Color::Accent, 0.6f));
+    ImGui::Begin("##prueba_mando", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                                ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+    const float inner = w - S(40);
+    if (!input_.PadTesting()) {
+        GuideSays(GuideId::Troya, Fmt("No conozco %s. ¿Lo probamos? Te pido cuatro botones y aprendo dónde está cada uno.", name.c_str()).c_str(), inner,
+                  "prueba del control: oferta");
+        ImGui::Dummy({0, S(6)});
+        if (Button("Probar mi control", ButtonKind::Primary, {0, 0}, Icon::Gamepad, true)) input_.StartPadTest(slot);
+        ImGui::SameLine(0, S(8));
+        if (Button("Ahora no", ButtonKind::Ghost)) {
+            input_.DeclineTestOffer();
+            SaveConfig();
+        }
+    } else {
+        const int step = input_.TestStep();
+        {
+            FontScope f(GetFonts().semibold, 13);
+            ImGui::TextUnformatted(Tr(Fmt("Prueba del control · %s · %d de %d", name.c_str(), step + 1, kTestSteps).c_str()));
+        }
+        ImGui::Dummy({0, S(4)});
+        // El rombo con el lugar que se pide encendido.
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 c(p.x + S(54), p.y + S(54));
+        const float d = S(30), r = S(14);
+        const ImVec2 at[4] = {{c.x, c.y + d}, {c.x + d, c.y}, {c.x - d, c.y}, {c.x, c.y - d}};
+        for (int i = 0; i < 4; ++i) dl->AddCircleFilled(at[i], r, U32(step == i ? Color::Gold : Color::Surface2));
+        dl->AddRectFilled({c.x - S(52), p.y}, {c.x - S(18), p.y + S(10)}, U32(step == 4 ? Color::Gold : Color::Surface2), S(4));
+        dl->AddRectFilled({c.x + S(18), p.y}, {c.x + S(52), p.y + S(10)}, U32(step == 5 ? Color::Gold : Color::Surface2), S(4));
+        ImGui::SetCursorScreenPos({p.x + S(120), p.y + S(16)});
+        ImGui::BeginGroup();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + inner - S(120));
+        {
+            FontScope f(GetFonts().bold, 17);
+            ImGui::TextWrapped("%s", Tr(Input::TestPrompt(step)));
+        }
+        if (input_.TestRepeated()) Muted("Ese no: aprieta otro botón (no la cruceta ni uno que ya dijiste).", 13);
+        ImGui::PopTextWrapPos();
+        ImGui::EndGroup();
+        ImGui::SetCursorScreenPos({p.x, p.y + S(112)});
+        if (Button(step >= 4 ? "No tiene / saltar" : "Saltar", ButtonKind::Ghost)) input_.SkipTestStep();
+        ImGui::SameLine(0, S(8));
+        if (Button("Cancelar", ButtonKind::Ghost)) input_.CancelPadTest();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+}
+
 void App::DrawHotkeys() {
     GuideSays(GuideId::Samy, "Los atajos sirven en cualquier consola. Haz clic en una casilla y presiona la tecla o el botón del mando. "
                              "Select+Start en el mando siempre abre el menú, y Alt+Enter cambia a pantalla completa. Un botón del "
                              "mando que use el juego no dispara su atajo. El avance rápido viene apagado: se enciende en "
                              "Ajustes » Rendimiento.");
     ImGui::Dummy({0, S(12)});
-    const PadFamily family = input_.FamilyOfSlot(0);
+    const SystemDef* hsys = SystemById(ctrl_system_);
+    const PadFamily family = hsys ? input_.LabelFamily(0, *hsys) : input_.FamilyOfSlot(0);
     bool changed = false;
     for (int i = 0; i < static_cast<int>(Hotkey::Count); ++i) {
         ImGui::PushID(i);
@@ -2563,9 +2762,9 @@ void App::DrawControls() {
     if (compact_) {
         {
             // General · Jugadores · Atajos; el jugador se elige abajo.
-            int seg = ctrl_tab_ == 0 ? 0 : ctrl_tab_ == kCtrlHotkeys ? 2 : 1;
-            if (Segmented("##ctrl_tab", &seg, {"General", "Jugadores", "Atajos"}, ImGui::GetContentRegionAvail().x))
-                ctrl_tab_ = seg == 0 ? 0 : seg == 2 ? kCtrlHotkeys : std::max(ctrl_last_player_, 1);
+            int seg = ctrl_tab_ == kCtrlStyle ? 0 : ctrl_tab_ == 0 ? 1 : ctrl_tab_ == kCtrlHotkeys ? 3 : 2;
+            if (Segmented("##ctrl_tab", &seg, {"Estilo", "General", "Jugadores", "Atajos"}, ImGui::GetContentRegionAvail().x))
+                ctrl_tab_ = seg == 0 ? kCtrlStyle : seg == 1 ? 0 : seg == 3 ? kCtrlHotkeys : std::max(ctrl_last_player_, 1);
             if (ctrl_tab_ >= 1 && ctrl_tab_ <= Input::kPlayers) {
                 ImGui::Dummy({0, S(4)});
                 std::vector<std::string> js;
@@ -2588,6 +2787,7 @@ void App::DrawControls() {
         }
         ImGui::Dummy({0, S(8)});
         SectionLabel("AJUSTES");
+        if (NavItem("Estilo de control", Icon::Palette, ctrl_tab_ == kCtrlStyle, nullptr, false, Color::Accent)) ctrl_tab_ = kCtrlStyle;
         if (NavItem("Atajos", Icon::Forward, ctrl_tab_ == kCtrlHotkeys, nullptr, false, Color::Amber)) ctrl_tab_ = kCtrlHotkeys;
         if (NavItem("General", Icon::Gear, ctrl_tab_ == 0, nullptr, false, Color::Teal)) ctrl_tab_ = 0;
         ImGui::Dummy({0, S(14)});
@@ -2614,7 +2814,9 @@ void App::DrawControls() {
     ImGui::PopStyleVar();
     // Puertos: la consola se elige en una lista, como el «Tipo de mando» de DuckStation.
     if (ctrl_tab_ >= 1 && ctrl_tab_ <= Input::kPlayers) ctrl_last_player_ = ctrl_tab_;
-    if (ctrl_tab_ >= 1 && ctrl_tab_ <= Input::kPlayers) {
+    // Fuera de un juego, Controles edita lo de la consola (no lo de un juego que se miró antes).
+    if (!in_game_ && game_settings_.key.empty()) UseGameControlsOf("");
+    if ((ctrl_tab_ >= 1 && ctrl_tab_ <= Input::kPlayers) || ctrl_tab_ == kCtrlStyle) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
         DrawControllerMini(ImGui::GetWindowDrawList(), sys.layout, {p.x + S(22), p.y + S(19)}, sys.handheld ? S(22) : S(36), 1.0f);
         ImGui::SetCursorScreenPos({p.x + S(52), p.y + S(9)});
@@ -2686,6 +2888,8 @@ void App::DrawControls() {
         if (changed) SaveConfig();
     } else if (ctrl_tab_ == kCtrlHotkeys) {
         DrawHotkeys();
+    } else if (ctrl_tab_ == kCtrlStyle) {
+        DrawStyleChooser(Systems()[cur], compact_);
     } else {
         DrawControllerEditor(Systems()[cur], ctrl_tab_ - 1, compact_);
     }
