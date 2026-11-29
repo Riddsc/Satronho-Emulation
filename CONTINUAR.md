@@ -33,7 +33,7 @@ Qué quedó y dónde (todo en `src/core/input.*` salvo lo de pantallas):
 - **Control en pantalla** (`TouchLayout`): con Xbox/PS5 la derecha es el rombo de ese mando y cada lugar
   manda lo que tenga asignado (`FaceIds`); lo que no cabe (C de la 64, Z…) va en fila arriba; gatillos y
   centro con sus nombres. `TouchButton.look` → JSON `cara` → Kotlin `caraDe(…, estilo)`.
-- **PC**: Controles » «Estilo de control» (`DrawStyleChooser`: tres tarjetas, `DrawModernPad` en
+- **PC**: Controles » «Estilo de control» (`DrawStyleChooser`: tres tarjetas, `DrawModernPad` con el planeta de Satronho en el botón del centro (`SatronhoPlanet`; nunca logos de marcas), en
   `ui/controllers.cpp`), también en «Ajustes de este juego»; tarjeta de la prueba `DrawPadTestCard`.
 - **Android**: pestaña «Estilo» en Controles y bloque en los ajustes del juego (`NativeStyleBlock`, ítem
   `estilos` → `TarjetasEstilo` en Ajustes.kt, dibujos `xbox`/`ps5` en Mandos.kt), tarjeta de la prueba

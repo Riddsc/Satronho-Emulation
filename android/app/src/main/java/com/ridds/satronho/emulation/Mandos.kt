@@ -618,58 +618,124 @@ private fun drawPsp(c: Ctx) {
     c.text("START", 456, 274, 9, col(70, 72, 86))
 }
 
+/** El planeta de Satronho (el del logo): esfera morada con su anillo dorado, donde los mandos llevan su marca. */
+private fun planetaSatronho(c: Ctx, x: Float, y: Float, r: Float) {
+    val dl = c.dl
+    val rx = r * 1.75f
+    val ry = r * 0.5f
+    val t = max(1f, c.L(r * 0.16f))
+    fun anillo(a0: Float, a1: Float, color: Int) {
+        val n = 18
+        fun pt(u: Float): V {
+            val px = cos(u) * rx
+            val py = sin(u) * ry
+            return c.P(x + px * 0.97f - py * 0.25f, y + py * 0.97f + px * 0.25f)
+        }
+        for (i in 0 until n) dl.line(pt(a0 + (a1 - a0) * i / n), pt(a0 + (a1 - a0) * (i + 1) / n), color, t)
+    }
+    val pi = PI.toFloat()
+    anillo(pi, 2 * pi, col(200, 150, 40)) // mitad de atrás
+    dl.circleFilled(c.P(x, y), c.L(r * 1.12f), col(20, 16, 34))
+    dl.circleFilled(c.P(x, y), c.L(r), col(123, 92, 240))
+    dl.circleFilled(c.P(x + r * 0.12f, y + r * 0.14f), c.L(r * 0.78f), col(98, 70, 214))
+    dl.circleFilled(c.P(x - r * 0.32f, y - r * 0.34f), c.L(r * 0.3f), col(190, 172, 255, 200))
+    anillo(0f, pi, col(255, 205, 80)) // mitad de adelante
+}
+
 /**
  * Mandos de hoy para el estilo de control (diseño 640 × 420), como DrawModern en PC. Dibujo propio,
- * sin logos. `ps` = false: estilo Xbox (palanca izquierda arriba, A/B/X/Y de colores); true: estilo PS5.
+ * sin logos de marcas: el botón del centro lleva el planeta de Satronho. `ps` = false: estilo Xbox
+ * (palanca izquierda arriba, A/B/X/Y de colores); true: estilo PS5 (panel táctil con su luz).
  */
 private fun drawModern(c: Ctx, ps: Boolean) {
     val dl = c.dl
-    val shell = if (ps) col(232, 233, 240) else col(52, 54, 63)
+    val shell = if (ps) col(234, 235, 242) else col(52, 54, 63)
+    val shellBajo = if (ps) col(212, 214, 224) else col(42, 44, 52)
     val core = if (ps) col(36, 37, 46) else col(40, 42, 50)
     val ink = col(150, 152, 166)
     val gat = if (ps) col(205, 207, 216) else col(64, 66, 76)
+    val gatBrillo = if (ps) col(226, 227, 234) else col(82, 84, 96)
     val gTinta = if (ps) col(70, 72, 84) else col(190, 192, 206)
-    hombro(c, -9, 96f, 236f, 0f, 56f, gat, ESQ_ARRIBA, 14f, if (ps) "L2" else "LT", 15f, gTinta, 13f)
-    hombro(c, -9, 404f, 544f, 0f, 56f, gat, ESQ_ARRIBA, 14f, if (ps) "R2" else "RT", 15f, gTinta, 13f)
-    hombro(c, -9, 100f, 232f, 34f, 84f, gat, ESQ_ARRIBA, 14f, if (ps) "L1" else "LB", 49f, gTinta, 13f)
-    hombro(c, -9, 408f, 540f, 34f, 84f, gat, ESQ_ARRIBA, 14f, if (ps) "R1" else "RB", 49f, gTinta, 13f)
-    fun body(dx: Float, dy: Float, color: Int) {
-        dl.rectFilled(c.P(118 + dx, 66 + dy), c.P(522 + dx, 262 + dy), color, c.L(70))
+    fun hombro(x0: Float, x1: Float, y0: Float, y1: Float, t: String, rayas: Boolean) {
+        dl.rectFilled(c.P(x0 + 2, y0 + 4), c.P(x1 + 2, y1 + 4), col(0, 0, 0, 60), c.L(14), ESQ_ARRIBA)
+        dl.rectFilled(c.P(x0, y0), c.P(x1, y1), gat, c.L(14), ESQ_ARRIBA)
+        dl.rectFilled(c.P(x0 + 8, y0 + 3), c.P(x1 - 8, y0 + 9), gatBrillo, c.L(3))
+        if (rayas) for (i in 0 until 4) {
+            val rx = x0 + (x1 - x0) * (0.2f + 0.2f * i)
+            dl.line(c.P(rx, y0 + 26), c.P(rx, y1 - 6), col(0, 0, 0, 30), c.L(2))
+        }
+        c.text(t, (x0 + x1) * 0.5f, y0 + 17, 13, gTinta)
+    }
+    hombro(96f, 236f, 0f, 56f, if (ps) "L2" else "LT", true)
+    hombro(404f, 544f, 0f, 56f, if (ps) "R2" else "RT", true)
+    hombro(100f, 232f, 34f, 84f, if (ps) "L1" else "LB", false)
+    hombro(408f, 540f, 34f, 84f, if (ps) "R1" else "RB", false)
+    fun body(dx: Float, dy: Float, g: Float, color: Int) {
+        dl.rectFilled(c.P(118 + dx + g, 66 + dy + g), c.P(522 + dx - g, 262 + dy - g), color, c.L(70 - g))
         for (side in 0 until 2) {
             val x0 = if (side == 1) 494f else 146f
             val x1 = if (side == 1) 552f else 88f
             for (i in 0..10) {
                 val t = i / 10f
-                dl.circleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t), color)
+                dl.circleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t - g), color)
             }
         }
     }
-    body(5f, 10f, col(0, 0, 0, 80))
-    body(0f, 0f, shell)
+    body(5f, 10f, 0f, col(0, 0, 0, 80))
+    body(0f, 0f, 0f, shellBajo) // borde más oscuro
+    body(0f, -3f, 4f, shell)    // cuerpo
+    dl.rectFilled(c.P(170, 74), c.P(470, 92), col(255, 255, 255, if (ps) 80 else 14), c.L(9))
     if (ps) {
+        // Centro oscuro, el panel táctil y su luz a los costados.
         dl.rectFilled(c.P(222, 86), c.P(418, 250), core, c.L(40))
         dl.rectFilled(c.P(240, 92), c.P(400, 166), col(48, 49, 60), c.L(14))
+        dl.rectFilled(c.P(250, 98), c.P(390, 106), col(255, 255, 255, 18), c.L(4))
         dl.rect(c.P(240, 92), c.P(400, 166), col(70, 72, 84), c.L(14), c.L(2))
+        for (side in 0 until 2) {
+            val lx = if (side == 1) 404f else 236f
+            dl.line(c.P(lx, 104), c.P(lx, 160), col(155, 135, 245, 90), c.L(9))
+            dl.line(c.P(lx, 104), c.P(lx, 160), col(190, 172, 255), c.L(3))
+        }
+        for (i in 0 until 6) dl.circleFilled(c.P(300 + i * 8, 184), c.L(1.6f), col(90, 92, 106))
     }
     val dp = if (ps) V(150f, 158f) else V(232f, 236f)
     val ls = if (ps) V(250f, 262f) else V(150f, 158f)
     val rs = if (ps) V(390f, 262f) else V(408f, 236f)
-    dl.circleFilled(c.P(dp.x, dp.y), c.L(56), if (ps) col(210, 211, 220) else core)
-    dpad(c, dp.x, dp.y, 92f, if (ps) col(236, 237, 243) else col(74, 76, 88), if (ps) col(170, 172, 184) else col(110, 112, 126))
-    val baseStick = if (ps) col(24, 25, 31) else col(28, 29, 35)
-    stick(c, -1, ls.x, ls.y, 42f, 30f, baseStick, col(58, 60, 70))
-    stick(c, -1, rs.x, rs.y, 42f, 30f, baseStick, col(58, 60, 70))
-    fun small(x: Float, y: Float, t: String) {
+    dl.circleFilled(c.P(dp.x, dp.y + 2), c.L(57), col(0, 0, 0, 40))
+    dl.circleFilled(c.P(dp.x, dp.y), c.L(56), if (ps) col(214, 215, 224) else core)
+    dpad(c, dp.x, dp.y, 92f, if (ps) col(240, 241, 246) else col(74, 76, 88), if (ps) col(170, 172, 184) else col(110, 112, 126))
+    fun palanca(p: V) {
+        dl.circleFilled(c.P(p.x, p.y), c.L(46), if (ps) col(200, 202, 212) else col(34, 35, 42))
+        stick(c, -9, p.x, p.y, 42f, 30f, if (ps) col(24, 25, 31) else col(28, 29, 35), col(58, 60, 70))
+        dl.circle(c.P(p.x, p.y), c.L(27), col(90, 92, 106), c.L(2))
+        dl.circleFilled(c.P(p.x - 8, p.y - 9), c.L(7), col(255, 255, 255, 22))
+    }
+    palanca(ls)
+    palanca(rs)
+    fun small(x: Float, y: Float, t: String, tipo: Int) {
+        dl.circleFilled(c.P(x, y + 2), c.L(12), col(0, 0, 0, 50))
         dl.circleFilled(c.P(x, y), c.L(11), if (ps) col(70, 72, 84) else col(28, 29, 35))
+        val g = col(200, 202, 214)
+        if (tipo == 0) {
+            dl.rect(c.P(x - 5, y - 4), c.P(x + 1, y + 2), g, 0f, c.L(1.4f))
+            dl.rect(c.P(x - 1, y - 1), c.P(x + 5, y + 5), g, 0f, c.L(1.4f))
+        } else {
+            for (i in -1..1) dl.line(c.P(x - 5, y + i * 3.5f), c.P(x + 5, y + i * 3.5f), g, c.L(1.4f))
+        }
         c.text(t, x, y + 24, 10, ink)
     }
-    small(if (ps) 222f else 274f, if (ps) 104f else 150f, if (ps) "CREATE" else "VIEW")
-    small(if (ps) 418f else 366f, if (ps) 104f else 150f, if (ps) "OPTIONS" else "MENU")
-    if (!ps) dl.circleFilled(c.P(320, 110), c.L(18), col(70, 72, 84)) // botón guía, sin logo
+    small(if (ps) 222f else 274f, if (ps) 104f else 150f, if (ps) "CREATE" else "VIEW", 0)
+    small(if (ps) 418f else 366f, if (ps) 104f else 150f, if (ps) "OPTIONS" else "MENU", 1)
+    // Botón del centro con el planeta de Satronho.
+    val casa = if (ps) V(320f, 214f) else V(320f, 110f)
+    dl.circleFilled(c.P(casa.x, casa.y + 2), c.L(if (ps) 18 else 23), col(0, 0, 0, 60))
+    dl.circleFilled(c.P(casa.x, casa.y), c.L(if (ps) 17 else 22), if (ps) col(28, 29, 36) else col(24, 25, 31))
+    planetaSatronho(c, casa.x, casa.y, if (ps) 8f else 10.5f)
     val fx = if (ps) 494f else 490f
     val fy = 158f
     val d = 38f
-    dl.circleFilled(c.P(fx, fy), c.L(72), if (ps) col(210, 211, 220) else core)
+    dl.circleFilled(c.P(fx, fy + 2), c.L(73), col(0, 0, 0, 40))
+    dl.circleFilled(c.P(fx, fy), c.L(72), if (ps) col(214, 215, 224) else core)
     val at = listOf(V(fx, fy + d), V(fx + d, fy), V(fx - d, fy), V(fx, fy - d))
     val letras = listOf("A", "B", "X", "Y")
     val colores = listOf(0x52C35A, 0xF0505A, 0x4A9BF0, 0xF5C83C)
@@ -677,6 +743,8 @@ private fun drawModern(c: Ctx, ps: Boolean) {
         val m = c.P(at[i].x, at[i].y)
         dl.circleFilled(V(m.x + c.L(2), m.y + c.L(4)), c.L(20), col(0, 0, 0, 70))
         dl.circleFilled(m, c.L(20), if (ps) col(44, 45, 54) else col(30, 31, 38))
+        dl.circleFilled(V(m.x - c.L(5), m.y - c.L(6)), c.L(9), col(255, 255, 255, 16))
+        dl.circle(m, c.L(20), col(255, 255, 255, 30), c.L(1.2f))
         val t = c.L(2.6f)
         val q = c.L(9)
         if (!ps) c.text(letras[i], at[i].x, at[i].y, 22, rgb(colores[i]))

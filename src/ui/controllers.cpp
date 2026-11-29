@@ -834,65 +834,139 @@ Design DesignOf(Layout l) {
 }
 
 // ---------------------------------------------------------------- mandos de hoy (estilo de control, diseño 640 × 420)
-// Dibujo propio, sin logos: forma de mando moderno con dos palancas. ps = false: estilo Xbox
-// (palanca izquierda arriba, A/B/X/Y de colores); ps = true: estilo PS5 (palancas abajo, ✕○□△, panel).
+// El planeta de Satronho (el del logo): esfera morada con su anillo dorado. Va donde los mandos de
+// verdad llevan el logo de su marca.
+void SatronhoPlanet(Ctx& c, float x, float y, float r) {
+    ImDrawList* dl = c.dl;
+    const float rx = r * 1.75f, ry = r * 0.5f, t = std::max(1.0f, c.L(r * 0.16f));
+    auto ring = [&](float a0, float a1, ImU32 col) {
+        const int n = 18;
+        for (int i = 0; i < n; ++i) {
+            const float u0 = a0 + (a1 - a0) * i / n, u1 = a0 + (a1 - a0) * (i + 1) / n;
+            // Anillo un poco inclinado, como en el logo.
+            auto pt = [&](float u) {
+                const float px = std::cos(u) * rx, py = std::sin(u) * ry;
+                return c.P(x + px * 0.97f - py * 0.25f, y + py * 0.97f + px * 0.25f);
+            };
+            dl->AddLine(pt(u0), pt(u1), col, t);
+        }
+    };
+    const float pi = 3.14159265f;
+    ring(pi, 2 * pi, IM_COL32(200, 150, 40, 255)); // mitad de atrás, más oscura
+    dl->AddCircleFilled(c.P(x, y), c.L(r * 1.12f), IM_COL32(20, 16, 34, 255), 28);
+    dl->AddCircleFilled(c.P(x, y), c.L(r), IM_COL32(123, 92, 240, 255), 28);
+    dl->AddCircleFilled(c.P(x + r * 0.12f, y + r * 0.14f), c.L(r * 0.78f), IM_COL32(98, 70, 214, 255), 28);
+    dl->AddCircleFilled(c.P(x - r * 0.32f, y - r * 0.34f), c.L(r * 0.3f), IM_COL32(190, 172, 255, 200), 20);
+    ring(0, pi, IM_COL32(255, 205, 80, 255)); // mitad de adelante
+}
+
+// Dibujo propio, sin logos de marcas: forma de mando moderno con dos palancas. ps = false: estilo Xbox
+// (palanca izquierda arriba, A/B/X/Y de colores); ps = true: estilo PS5 (palancas abajo, ✕○□△, panel
+// táctil con su luz). El botón del centro lleva el planeta de Satronho.
 void DrawModern(Ctx& c, bool ps) {
     ImDrawList* dl = c.dl;
-    const ImU32 shell = ps ? IM_COL32(232, 233, 240, 255) : IM_COL32(52, 54, 63, 255);
+    const ImU32 shell = ps ? IM_COL32(234, 235, 242, 255) : IM_COL32(52, 54, 63, 255);
+    const ImU32 shell_hi = ps ? IM_COL32(248, 248, 252, 255) : IM_COL32(66, 68, 79, 255);
+    const ImU32 shell_lo = ps ? IM_COL32(212, 214, 224, 255) : IM_COL32(42, 44, 52, 255);
     const ImU32 core = ps ? IM_COL32(36, 37, 46, 255) : IM_COL32(40, 42, 50, 255);
-    const ImU32 ink = ps ? IM_COL32(150, 152, 166, 255) : IM_COL32(150, 152, 166, 255);
+    const ImU32 ink = IM_COL32(150, 152, 166, 255);
     const ImU32 trig = ps ? IM_COL32(205, 207, 216, 255) : IM_COL32(64, 66, 76, 255);
+    const ImU32 trig_hi = ps ? IM_COL32(226, 227, 234, 255) : IM_COL32(82, 84, 96, 255);
     const ImU32 trig_ink = ps ? IM_COL32(70, 72, 84, 255) : IM_COL32(190, 192, 206, 255);
-    auto shoulder = [&](float x0, float x1, float y0, float y1, const char* t) {
+    // Gatillos atrás (con rayitas de agarre) y hombros adelante, con brillo arriba.
+    auto shoulder = [&](float x0, float x1, float y0, float y1, const char* t, bool ribs) {
+        dl->AddRectFilled(c.P(x0 + 2, y0 + 4), c.P(x1 + 2, y1 + 4), IM_COL32(0, 0, 0, 60), c.L(14), ImDrawFlags_RoundTop);
         dl->AddRectFilled(c.P(x0, y0), c.P(x1, y1), trig, c.L(14), ImDrawFlags_RoundTop);
-        c.Text(t, (x0 + x1) * 0.5f, y0 + 15, 13, trig_ink);
+        dl->AddRectFilled(c.P(x0 + 8, y0 + 3), c.P(x1 - 8, y0 + 9), trig_hi, c.L(3));
+        if (ribs)
+            for (int i = 0; i < 4; ++i) {
+                const float rx = x0 + (x1 - x0) * (0.2f + 0.2f * i);
+                dl->AddLine(c.P(rx, y0 + 26), c.P(rx, y1 - 6), IM_COL32(0, 0, 0, 30), c.L(2));
+            }
+        c.Text(t, (x0 + x1) * 0.5f, y0 + 17, 13, trig_ink);
     };
-    shoulder(96, 236, 0, 56, ps ? "L2" : "LT");
-    shoulder(404, 544, 0, 56, ps ? "R2" : "RT");
-    shoulder(100, 232, 34, 84, ps ? "L1" : "LB");
-    shoulder(408, 540, 34, 84, ps ? "R1" : "RB");
-    auto body = [&](float dx, float dy, ImU32 col) {
-        dl->AddRectFilled(c.P(118 + dx, 66 + dy), c.P(522 + dx, 262 + dy), col, c.L(70));
+    shoulder(96, 236, 0, 56, ps ? "L2" : "LT", true);
+    shoulder(404, 544, 0, 56, ps ? "R2" : "RT", true);
+    shoulder(100, 232, 34, 84, ps ? "L1" : "LB", false);
+    shoulder(408, 540, 34, 84, ps ? "R1" : "RB", false);
+    auto body = [&](float dx, float dy, float grow, ImU32 col) {
+        dl->AddRectFilled(c.P(118 + dx + grow, 66 + dy + grow), c.P(522 + dx - grow, 262 + dy - grow), col, c.L(70 - grow));
         for (int side = 0; side < 2; ++side) {
             const float x0 = side ? 494 : 146, x1 = side ? 552 : 88;
             for (int i = 0; i <= 10; ++i) {
                 const float t = i / 10.0f;
-                dl->AddCircleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t), col, 40);
+                dl->AddCircleFilled(c.P(x0 + (x1 - x0) * t + dx, 172 + 160 * t + dy), c.L(104 - 42 * t - grow), col, 40);
             }
         }
     };
-    body(5, 10, IM_COL32(0, 0, 0, 80));
-    body(0, 0, shell);
+    body(5, 10, 0, IM_COL32(0, 0, 0, 80));
+    body(0, 0, 0, shell_lo);  // borde más oscuro
+    body(0, -3, 4, shell);    // cuerpo
+    // Brillo de arriba y sombra en las agarraderas: le da volumen.
+    dl->AddRectFilled(c.P(170, 74), c.P(470, 92), IM_COL32(255, 255, 255, ps ? 80 : 14), c.L(9));
+    (void)shell_hi;
     if (ps) {
-        // Centro oscuro con el panel táctil arriba.
+        // Centro oscuro, el panel táctil y su luz (en los costados del panel, como en el mando).
         dl->AddRectFilled(c.P(222, 86), c.P(418, 250), core, c.L(40));
         dl->AddRectFilled(c.P(240, 92), c.P(400, 166), IM_COL32(48, 49, 60, 255), c.L(14));
+        dl->AddRectFilled(c.P(250, 98), c.P(390, 106), IM_COL32(255, 255, 255, 18), c.L(4));
         dl->AddRect(c.P(240, 92), c.P(400, 166), IM_COL32(70, 72, 84, 255), c.L(14), c.L(2));
+        for (int side = 0; side < 2; ++side) {
+            const float lx = side ? 404 : 236;
+            dl->AddLine(c.P(lx, 104), c.P(lx, 160), IM_COL32(155, 135, 245, 90), c.L(9));
+            dl->AddLine(c.P(lx, 104), c.P(lx, 160), IM_COL32(190, 172, 255, 255), c.L(3));
+        }
+        // Rejilla del parlante.
+        for (int i = 0; i < 6; ++i) dl->AddCircleFilled(c.P(300 + i * 8, 184), c.L(1.6f), IM_COL32(90, 92, 106, 255), 8);
     }
     // Cruceta y palancas: en Xbox la palanca izquierda va arriba y la cruceta abajo; en PS5 las dos palancas abajo.
     const ImVec2 dpad = ps ? ImVec2(150, 158) : ImVec2(232, 236);
     const ImVec2 ls = ps ? ImVec2(250, 262) : ImVec2(150, 158);
     const ImVec2 rs = ps ? ImVec2(390, 262) : ImVec2(408, 236);
-    dl->AddCircleFilled(c.P(dpad.x, dpad.y), c.L(56), ps ? IM_COL32(210, 211, 220, 255) : core, 40);
-    DPad(c, dpad.x, dpad.y, 92, ps ? IM_COL32(236, 237, 243, 255) : IM_COL32(74, 76, 88, 255), ps ? IM_COL32(170, 172, 184, 255) : IM_COL32(110, 112, 126, 255));
-    Stick(c, -1, ls.x, ls.y, 42, 30, 0, ps ? IM_COL32(24, 25, 31, 255) : IM_COL32(28, 29, 35, 255), IM_COL32(58, 60, 70, 255));
-    Stick(c, -1, rs.x, rs.y, 42, 30, 1, ps ? IM_COL32(24, 25, 31, 255) : IM_COL32(28, 29, 35, 255), IM_COL32(58, 60, 70, 255));
-    // View/Menu o Create/Options.
-    auto small = [&](float x, float y, const char* t) {
+    dl->AddCircleFilled(c.P(dpad.x, dpad.y + 2), c.L(57), IM_COL32(0, 0, 0, 40), 40);
+    dl->AddCircleFilled(c.P(dpad.x, dpad.y), c.L(56), ps ? IM_COL32(214, 215, 224, 255) : core, 40);
+    DPad(c, dpad.x, dpad.y, 92, ps ? IM_COL32(240, 241, 246, 255) : IM_COL32(74, 76, 88, 255), ps ? IM_COL32(170, 172, 184, 255) : IM_COL32(110, 112, 126, 255));
+    auto stick = [&](ImVec2 p, int side) {
+        dl->AddCircleFilled(c.P(p.x, p.y), c.L(46), ps ? IM_COL32(200, 202, 212, 255) : IM_COL32(34, 35, 42, 255), 40); // aro
+        Stick(c, -1, p.x, p.y, 42, 30, side, ps ? IM_COL32(24, 25, 31, 255) : IM_COL32(28, 29, 35, 255), IM_COL32(58, 60, 70, 255));
+        // Borde de goma de la palanca.
+        const float sx = c.mini ? 0 : g_sticks[side * 2] * 42 * 0.25f, sy = c.mini ? 0 : g_sticks[side * 2 + 1] * 42 * 0.25f;
+        dl->AddCircle(c.P(p.x + sx, p.y + sy), c.L(27), IM_COL32(90, 92, 106, 255), 32, c.L(2));
+        dl->AddCircleFilled(c.P(p.x + sx - 8, p.y + sy - 9), c.L(7), IM_COL32(255, 255, 255, 22), 16);
+    };
+    stick(ls, 0);
+    stick(rs, 1);
+    // View/Menu o Create/Options, con su dibujito.
+    auto small = [&](float x, float y, const char* t, int kind) {
+        dl->AddCircleFilled(c.P(x, y + 2), c.L(12), IM_COL32(0, 0, 0, 50), 20);
         dl->AddCircleFilled(c.P(x, y), c.L(11), ps ? IM_COL32(70, 72, 84, 255) : IM_COL32(28, 29, 35, 255), 20);
+        const ImU32 g = IM_COL32(200, 202, 214, 255);
+        if (kind == 0) { // dos cuadritos
+            dl->AddRect(c.P(x - 5, y - 4), c.P(x + 1, y + 2), g, 0, c.L(1.4f));
+            dl->AddRect(c.P(x - 1, y - 1), c.P(x + 5, y + 5), g, 0, c.L(1.4f));
+        } else { // tres rayitas
+            for (int i = -1; i <= 1; ++i) dl->AddLine(c.P(x - 5, y + i * 3.5f), c.P(x + 5, y + i * 3.5f), g, c.L(1.4f));
+        }
         c.Text(t, x, y + 24, 10, ink);
     };
-    small(ps ? 222 : 274, ps ? 104 : 150, ps ? "CREATE" : "VIEW");
-    small(ps ? 418 : 366, ps ? 104 : 150, ps ? "OPTIONS" : "MENU");
-    if (!ps) dl->AddCircleFilled(c.P(320, 110), c.L(18), IM_COL32(70, 72, 84, 255), 28); // botón guía, sin logo
-    // Botones de acción.
+    small(ps ? 222 : 274, ps ? 104 : 150, ps ? "CREATE" : "VIEW", 0);
+    small(ps ? 418 : 366, ps ? 104 : 150, ps ? "OPTIONS" : "MENU", 1);
+    // Botón del centro con el planeta de Satronho (en Xbox arriba, en PS5 entre las palancas).
+    const ImVec2 home = ps ? ImVec2(320, 214) : ImVec2(320, 110);
+    dl->AddCircleFilled(c.P(home.x, home.y + 2), c.L(ps ? 18 : 23), IM_COL32(0, 0, 0, 60), 28);
+    dl->AddCircleFilled(c.P(home.x, home.y), c.L(ps ? 17 : 22), ps ? IM_COL32(28, 29, 36, 255) : IM_COL32(24, 25, 31, 255), 28);
+    SatronhoPlanet(c, home.x, home.y, ps ? 8.0f : 10.5f);
+    // Botones de acción, con su sombra y brillo.
     const float fx = ps ? 494 : 490, fy = 158, d = 38, r = 20;
-    dl->AddCircleFilled(c.P(fx, fy), c.L(72), ps ? IM_COL32(210, 211, 220, 255) : core, 48);
+    dl->AddCircleFilled(c.P(fx, fy + 2), c.L(73), IM_COL32(0, 0, 0, 40), 48);
+    dl->AddCircleFilled(c.P(fx, fy), c.L(72), ps ? IM_COL32(214, 215, 224, 255) : core, 48);
     const ImVec2 at[4] = {{fx, fy + d}, {fx + d, fy}, {fx - d, fy}, {fx, fy - d}};
     for (int i = 0; i < 4; ++i) {
         const ImVec2 m = c.P(at[i].x, at[i].y);
         dl->AddCircleFilled({m.x + c.L(2), m.y + c.L(4)}, c.L(r), IM_COL32(0, 0, 0, 70));
         dl->AddCircleFilled(m, c.L(r), ps ? IM_COL32(44, 45, 54, 255) : IM_COL32(30, 31, 38, 255));
+        dl->AddCircleFilled({m.x - c.L(5), m.y - c.L(6)}, c.L(r * 0.45f), IM_COL32(255, 255, 255, 16), 16);
+        dl->AddCircle(m, c.L(r), IM_COL32(255, 255, 255, 30), 24, c.L(1.2f));
         const float t = c.L(2.6f), q = c.L(9);
         if (!ps) {
             static const char* letters[4] = {"A", "B", "X", "Y"};
