@@ -271,7 +271,8 @@ object Leer {
             "ir" -> Ir(o.optString("pagina"), o.optString("arg"))
             "consola" -> VerConsola(o.optString("id"))
             "nx" -> PedidoNx(o.optString("clave"), o.optString("ruta"), o.optString("titulo"),
-                o.optJSONArray("extras")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
+                o.optJSONArray("extras")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                o.optString("destino"))
             "respaldo" -> PedidoRespaldo(o.optString("ruta"), o.optBoolean("todos"), o.optBoolean("hecho"))
             "restaurar" -> PedidoRestaurar
             else -> null
@@ -285,6 +286,12 @@ data class Explorar(val raiz: Boolean)
 data class Ir(val pagina: String, val arg: String = "")
 /** C++ pide jugar un juego de Switch con Satronho NX. */
 /** Abrir un juego de Switch; [extras] son su actualización y sus DLC (NX los carga con él). */
-data class PedidoNx(val clave: String, val ruta: String, val titulo: String, val extras: List<String> = emptyList())
+data class PedidoNx(
+    val clave: String,
+    val ruta: String,
+    val titulo: String,
+    val extras: List<String> = emptyList(),
+    val destino: String = "", // «Satronho Games/Juegos/NX»: ahí guarda NX el NSP de un NSZ
+)
 /** Un guía llevó a una consola de la biblioteca. */
 data class VerConsola(val id: String)

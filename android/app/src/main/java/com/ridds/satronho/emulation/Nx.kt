@@ -224,11 +224,18 @@ object Nx {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             // Su actualización y sus DLC (NX los registra antes de abrir el juego, como en su biblioteca).
             val extras = ArrayList<String>()
+            // Las rutas de verdad, en el mismo orden (juego y luego extras): si NX pasa un NSZ a NSP, borra el NSZ.
+            val rutas = arrayListOf(f.absolutePath)
             for (ruta in p.extras) {
                 val e = File(ruta)
-                if (e.exists()) try { extras.add(uriDe(ctx, e).toString()) } catch (t: Throwable) { Log.w(TAG, "Sin permiso para $ruta", t) }
+                if (e.exists()) try {
+                    extras.add(uriDe(ctx, e).toString())
+                    rutas.add(e.absolutePath)
+                } catch (t: Throwable) { Log.w(TAG, "Sin permiso para $ruta", t) }
             }
             if (extras.isNotEmpty()) i.putStringArrayListExtra("satronho_files", extras)
+            i.putStringArrayListExtra("satronho_rutas", rutas)
+            if (p.destino.isNotEmpty()) i.putExtra("satronho_destino", p.destino)
             // Mientras NX revisa y abre el juego, el hub no le pregunta nada (al volver se acorta).
             calmaHasta = System.currentTimeMillis() + 30_000
             ctx.startActivity(i)

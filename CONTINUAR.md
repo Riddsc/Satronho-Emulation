@@ -3,6 +3,19 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 33 (5 dic): NSZ de Switch pasan a NSP en «Satronho Games/Juegos/NX»
+
+- Un .nsz sólido (sin `-B`) no abría en Satronho NX Android («No bootable game present!»). NX build 66
+  lo convierte a .nsp antes de jugar (pantalla `ConvertirNsz`). Regla de Ridds: lo que se descomprime
+  va a la carpeta de juegos, nunca escondido en la app.
+- El hub le manda a NX `satronho_destino` (`ImportFolder()/NX`, solo con carpeta pública) y
+  `satronho_rutas` (rutas reales del juego y sus extras, en el orden de las URI). NX pide «Acceso a
+  todos los archivos», escribe el .nsp ahí y lo revisa (hash de cada NCA). Borrar el .nsz es una
+  casilla en esa pantalla (se recuerda; viene marcada).
+- `nx_volvio` ahora hace `Rescan()`.
+- **Falta probar** (Ridds): un juego en .nsz con DLC en el Pixel; que la ficha conserve su tiempo
+  de juego (la clave cambia de .nsz a .nsp: el tiempo de antes queda con la clave vieja).
+
 ## Build 31 (29 nov): Mega abre otra vez en el celular
 
 - Los juegos de Mega se cerraban al abrirlos en Android desde la build 28 (registro de Ridds en un

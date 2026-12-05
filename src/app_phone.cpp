@@ -496,8 +496,11 @@ void App::LaunchExternal(const Game& g) {
     std::string extras;
     for (const auto& p : library_.NxParts(g.key)) extras += (extras.empty() ? "" : ",") + NativeUi::Quote(p.path_utf8);
 #ifdef __ANDROID__
+    // Si un NSZ hay que pasarlo a NSP, NX lo guarda en «Satronho Games/Juegos/NX», como todos los juegos
+    // (sin carpeta pública no se manda: NX lo deja en la suya).
+    const std::string destino = Paths::PublicRoot().empty() ? std::string() : Paths::ToUtf8(ImportFolder() / Paths::FromUtf8(NxSystem().name));
     NativeUi::Emit("{\"t\":\"nx\",\"clave\":" + NativeUi::Quote(g.key) + ",\"ruta\":" + NativeUi::Quote(g.path_utf8) + ",\"titulo\":" +
-                   NativeUi::Quote(nombre.empty() ? g.title : nombre) + ",\"extras\":[" + extras + "]}");
+                   NativeUi::Quote(nombre.empty() ? g.title : nombre) + ",\"destino\":" + NativeUi::Quote(destino) + ",\"extras\":[" + extras + "]}");
 #else
     LaunchNxDesktop(g);
 #endif
@@ -716,6 +719,8 @@ bool App::NativeCommandPhone(const std::vector<std::string>& a) {
             native_lib_t_ = -10;
             Log::Info("Satronho NX: %s, %lld s", g->title.c_str(), s);
         }
+        // NX pudo pasar un NSZ a NSP (y borrar el NSZ): la biblioteca se vuelve a revisar.
+        Rescan();
         return true;
     }
     return false;

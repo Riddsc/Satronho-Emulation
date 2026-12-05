@@ -2,6 +2,21 @@
   "builds": [
     {
       "version": "Esta build",
+      "fecha": "5 de diciembre de 2026",
+      "titulo": "Juegos de Switch en NSZ: se pasan a NSP en su carpeta",
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "texto": "Juegos de Switch en .nsz (también su actualización y sus DLC): al abrirlos, Satronho NX los pasa a .nsp y los guarda en «Satronho Games/Juegos/NX», como todos tus juegos. Con una casilla eliges si se borra el .nsz cuando el .nsp está listo y revisado. La primera vez NX te pide el permiso de archivos. Necesita Satronho NX build 66 o más nueva."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Al volver de un juego de Switch, la biblioteca se revisa otra vez, así ves el .nsp nuevo enseguida."
+        }
+      ]
+    },
+    {
+      "version": "Build 32",
       "fecha": "29 de noviembre de 2026",
       "titulo": "Los juegos de Mega vuelven a abrir en el celular",
       "cambios": [
