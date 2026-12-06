@@ -390,6 +390,9 @@ private:
     // Juegos de Switch con el id en el nombre («… [0100633007D48800]»): se sabe sin preguntarle a NX si
     // son juego, actualización o DLC (en PC es la única forma).
     void ClassifyNxByName();
+    // Un NSZ que NX pasó a NSP: su tiempo, historial, favorito y «Seguir jugando» pasan al NSP.
+    bool MigrateConvertedNsz();
+    std::map<std::string, std::string> nsz_moved_; // clave del NSZ → clave de su NSP (esta sesión)
     // Satronho NX en PC (Windows): se baja de sus Releases a la carpeta de datos y se abre con el juego.
     void LaunchNxDesktop(const Game& g);
     void PollNxDesktop();               // cada cuadro: avisos y tiempo jugado al volver de NX

@@ -147,7 +147,9 @@ object SatronhoUi {
                 try { ContinuarWidget.actualizar(it, biblioteca) } catch (e: Throwable) { Log.e(TAG, "Widget", e) }
             }
             tiempoNxPendiente?.let { (clave, s) ->
-                if (biblioteca.juegos.any { it.clave == clave }) {
+                // Con la biblioteca ya cargada se manda aunque el juego no esté: si NX pasó el NSZ a NSP
+                // (y lo borró), C++ lleva ese tiempo al NSP.
+                if (biblioteca.juegos.isNotEmpty()) {
                     orden("nx_volvio|$clave|$s")
                     tiempoNxPendiente = null
                 }
@@ -215,7 +217,7 @@ object SatronhoUi {
 
     /** Se anota el tiempo de un juego de NX; si la biblioteca todavía no cargó, cuando cargue. */
     fun tiempoNx(clave: String, segundos: Long) {
-        if (biblioteca.juegos.any { it.clave == clave }) orden("nx_volvio|$clave|$segundos")
+        if (biblioteca.juegos.isNotEmpty()) orden("nx_volvio|$clave|$segundos")
         else tiempoNxPendiente = clave to segundos
     }
 

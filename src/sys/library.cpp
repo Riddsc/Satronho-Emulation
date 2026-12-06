@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <cstring>
 #include <fstream>
@@ -391,9 +392,18 @@ void Library::Rekey(const std::vector<std::pair<std::string, std::string>>& old_
             for (auto it = meta_.Values().lower_bound(from); it != meta_.Values().end() && it->first.compare(0, from.size(), from) == 0; ++it)
                 fields.push_back({it->first.substr(from.size()), it->second});
             for (const auto& [field, value] : fields) {
-                meta_.Set(nk + "." + field, value);
+                const std::string to = nk + "." + field;
+                // Si la clave nueva ya tenía datos (un NSZ que NX pasó a un NSP que ya existía), el
+                // tiempo se suma y la última partida es la más reciente; lo demás pasa como estaba.
+                if (field == "tiempo" && meta_.Values().count(to))
+                    meta_.SetI64(to, meta_.GetI64(to, 0) + std::atoll(value.c_str()));
+                else if (field == "ultima" && meta_.Values().count(to))
+                    meta_.SetI64(to, std::max(meta_.GetI64(to, 0), static_cast<long long>(std::atoll(value.c_str()))));
+                else
+                    meta_.Set(to, value);
                 meta_.Erase(from + field);
             }
+            if (Game* g = Find(nk)) ApplyMeta(*g);
         }
     }
     Save();
@@ -594,6 +604,16 @@ Game* Library::Find(const std::string& key) {
 std::string Library::GameOption(const std::string& key, const std::string& name) const {
     std::lock_guard lock(mutex_);
     return meta_.Get(key + ".ajuste." + name);
+}
+
+std::vector<std::pair<std::string, std::string>> Library::KeysWithOption(const std::string& name) const {
+    std::lock_guard lock(mutex_);
+    std::vector<std::pair<std::string, std::string>> out;
+    const std::string tail = ".ajuste." + name;
+    for (const auto& [k, v] : meta_.Values())
+        if (k.size() > tail.size() && k.compare(k.size() - tail.size(), tail.size(), tail) == 0)
+            out.push_back({k.substr(0, k.size() - tail.size()), v});
+    return out;
 }
 
 void Library::SetGameOption(const std::string& key, const std::string& name, const std::string& value) {

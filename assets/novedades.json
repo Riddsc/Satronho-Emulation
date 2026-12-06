@@ -2,6 +2,29 @@
   "builds": [
     {
       "version": "Esta build",
+      "fecha": "6 de diciembre de 2026",
+      "titulo": "Tu tiempo de juego se queda con el NSP y las Novedades hablan tu idioma",
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "texto": "Cuando Satronho NX pasa un juego de Switch de .nsz a .nsp, el .nsp se queda con todo lo del .nsz: tiempo de juego, historial de sesiones, favorito y «Seguir jugando». Lo mismo con su actualización y sus DLC. Si el hub se cerró mientras NX convertía, se acomoda solo al abrirlo otra vez."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "El tiempo jugado en Satronho NX ya no se pierde cuando NX borra el .nsz al terminar de convertirlo."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Las Novedades ahora salen en inglés, francés, portugués e italiano, con la fecha escrita como se usa en cada idioma. Antes salían siempre en español."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Se tradujo el último aviso de los guías que todavía salía en español (el de los gráficos que no esperan)."
+        }
+      ]
+    },
+    {
+      "version": "Build 33",
       "fecha": "5 de diciembre de 2026",
       "titulo": "Juegos de Switch en NSZ: se pasan a NSP en su carpeta",
       "cambios": [

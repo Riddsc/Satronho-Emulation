@@ -3,6 +3,27 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 34 (6 dic): el tiempo de juego pasa del NSZ al NSP y Novedades en 5 idiomas
+
+- **NSZ → NSP sin perder datos** (Android): al abrir un juego de Switch, `LaunchExternal` anota en cada
+  .nsz (juego, actualización y DLC) el ajuste `nx_nsp` = ruta del .nsp que NX va a crear
+  (`satronho_destino/<nombre>.nsp`, NX lo nombra igual). `MigrateConvertedNsz()` (al recibir
+  `nx_volvio` y tras cada escaneo, por si el hub se cerró) busca esos ajustes con
+  `Library::KeysWithOption`; si el .nsp ya existe, pasa todo de la clave vieja a la nueva con
+  `ApplyRekeys` (biblioteca y carátulas). `Library::Rekey` ahora **suma** el tiempo y deja la
+  `ultima` más reciente si la clave nueva ya tenía datos. `nsz_moved_` recuerda los pasos de esta
+  sesión: si el tiempo de NX llega después, va al NSP. En Kotlin, `tiempoNx` ya no espera a que el
+  juego esté en la biblioteca (el .nsz pudo borrarse): basta con que la biblioteca haya cargado.
+- **Novedades traducidas**: los títulos y textos de todas las builds están en
+  `scripts/idiomas/traducciones/extra.txt` (las pantallas ya pasaban por `Tr`). La fecha se escribe en
+  cada idioma con `LocalDate()` (`util/i18n`). **Cada build nueva: agregar sus textos a `extra.txt`
+  en los 4 idiomas y correr `armar.py`**, si no, salen en español.
+- `armar.py`: el chequeo de `%d`/`%s` ya no confunde «30 % de» con un formato (sin la bandera de espacio).
+- Revisión de idiomas: lo que parecía faltar en portugués e italiano eran palabras iguales al español
+  (`armar.py` no las guarda); de verdad solo faltaba «No espera: a veces falta un efecto…».
+- **Falta probar** (Ridds): un .nsz con tiempo jugado en el Pixel → al volver, el .nsp tiene el mismo
+  tiempo; la app en inglés/francés → Novedades traducidas con su fecha.
+
 ## Build 33 (5 dic): NSZ de Switch pasan a NSP en «Satronho Games/Juegos/NX»
 
 - Un .nsz sólido (sin `-B`) no abría en Satronho NX Android («No bootable game present!»). NX build 66

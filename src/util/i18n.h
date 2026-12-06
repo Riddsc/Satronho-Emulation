@@ -34,4 +34,6 @@ using I18n::Tr;
 std::string TrFmt(const char* fmt, ...);
 // Tamaño para personas: «850 MB», «1.4 GB».
 std::string HumanSize(uint64_t bytes);
+// Fecha escrita en español («5 de diciembre de 2026») en el idioma de la app («December 5, 2026»).
+std::string LocalDate(const std::string& es);
 }

@@ -1,6 +1,6 @@
 import json, re, os, glob
 keys = json.load(open('scripts/idiomas/claves.json', encoding='utf-8'))
-ph = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z)?[sdufxXc%]')
+ph = re.compile(r'%[-+#0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z)?[sdufxXc%]')
 skip = set(range(904, 912)) | {790}
 extra = [l.rstrip('\n').split('|') for l in open('scripts/idiomas/traducciones/extra.txt', encoding='utf-8') if l.strip()]
 os.makedirs('assets/idiomas', exist_ok=True)

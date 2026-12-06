@@ -1307,7 +1307,7 @@ void App::DrawNews() {
         {
             FontScope f(GetFonts().semibold, 12);
             ImGui::PushStyleColor(ImGuiCol_Text, V4(Color::Pink));
-            ImGui::TextUnformatted(Tr((b["version"].String() + "  ·  " + b["fecha"].String()).c_str()));
+            ImGui::TextUnformatted((std::string(Tr(b["version"].String().c_str())) + "  ·  " + LocalDate(b["fecha"].String())).c_str());
             ImGui::PopStyleColor();
         }
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(6));

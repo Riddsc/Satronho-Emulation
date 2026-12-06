@@ -67,6 +67,8 @@ public:
     // Ajustes de un juego en particular («mando», «motor», «res»): "" = como la consola.
     std::string GameOption(const std::string& key, const std::string& name) const;
     void SetGameOption(const std::string& key, const std::string& name, const std::string& value);
+    // Todas las claves que tienen ese ajuste, con su valor (aunque el juego ya no esté en la biblioteca).
+    std::vector<std::pair<std::string, std::string>> KeysWithOption(const std::string& name) const;
     void ToggleFavorite(const std::string& key);
     void SetHidden(const std::string& key, bool hidden);
     void AddPlaytime(const std::string& key, long long seconds);

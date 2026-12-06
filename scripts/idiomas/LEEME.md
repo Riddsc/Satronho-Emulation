@@ -11,4 +11,5 @@ traducción de `assets/idiomas/<idioma>.json` (en, fr, pt, it). Lo que no está 
 - `armar.py` (desde la raíz del repo): arma los .json y revisa que los `%d`, `%s`… coincidan.
 - Frases que en el código se pegan con `+` se traducen por trozos (trozos que empiezan o terminan con
   espacio o signo). Mejor usar `Fmt("Ranura %d", n)` para frases nuevas.
-- Pendiente: el chat con los guías (src/sys/guide_chat.cpp) responde en español.
+- Novedades: el título y los textos de cada build van en `extra.txt` (los 4 idiomas); la fecha la
+  traduce sola `LocalDate()`. Sin eso, la build nueva sale en español en los demás idiomas.

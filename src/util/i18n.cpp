@@ -4,6 +4,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <algorithm>
@@ -145,6 +146,30 @@ std::string HumanSize(uint64_t bytes) {
     if (bytes >= (1ull << 30)) std::snprintf(b, sizeof b, "%.1f GB", bytes / 1073741824.0);
     else std::snprintf(b, sizeof b, "%.0f MB", bytes / 1048576.0);
     return b;
+}
+
+std::string LocalDate(const std::string& es) {
+    static const char* const kEs[] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
+    static const char* const kEn[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+    static const char* const kFr[] = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
+    static const char* const kPt[] = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
+    static const char* const kIt[] = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
+    const std::string& lang = I18n::Current();
+    if (lang.empty() || lang == "es") return es;
+    int day = 0, year = 0;
+    char month[32] = {};
+    if (std::sscanf(es.c_str(), "%d de %31s de %d", &day, month, &year) != 3) return es;
+    int m = -1;
+    for (int i = 0; i < 12; ++i)
+        if (std::strcmp(month, kEs[i]) == 0) m = i;
+    if (m < 0) return es;
+    char buf[64];
+    if (lang == "en") std::snprintf(buf, sizeof buf, "%s %d, %d", kEn[m], day, year);
+    else if (lang == "fr") std::snprintf(buf, sizeof buf, "%d %s %d", day, kFr[m], year);
+    else if (lang == "pt") std::snprintf(buf, sizeof buf, "%d de %s de %d", day, kPt[m], year);
+    else if (lang == "it") std::snprintf(buf, sizeof buf, "%d %s %d", day, kIt[m], year);
+    else return es;
+    return buf;
 }
 
 } // namespace Satronho

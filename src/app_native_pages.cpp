@@ -349,7 +349,7 @@ std::string App::NativeSettingsJson() {
         int n = 0;
         for (const auto& b : builds.arr) {
             if (++n > 8) break;
-            p.Section(b["version"].String() + "  ·  " + b["fecha"].String(), b["titulo"].String());
+            p.Section(Tr(b["version"].String()) + "  ·  " + LocalDate(b["fecha"].String()), b["titulo"].String());
             for (const auto& c : b["cambios"].arr) {
                 const std::string tipo = c["tipo"].String();
                 p.Info(tipo == "arreglo" ? "Arreglo" : tipo == "nuevo" ? "Nuevo" : "Mejora", c["texto"].String(),

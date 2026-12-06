@@ -485,6 +485,26 @@ void App::ClassifyNxByName() {
     }
 }
 
+bool App::MigrateConvertedNsz() {
+    std::vector<std::pair<std::string, std::string>> rekeys;
+    for (const auto& [old_key, nsp_utf8] : library_.KeysWithOption("nx_nsp")) {
+        const fs::path nsp = Paths::FromUtf8(nsp_utf8);
+        std::error_code e;
+        if (!fs::is_regular_file(nsp, e) || fs::file_size(nsp, e) == 0) continue; // todavía no (o se canceló)
+        library_.SetGameOption(old_key, "nx_nsp", "");
+        const std::string new_key = Library::KeyFor(nsp);
+        if (new_key == old_key) continue;
+        rekeys.push_back({old_key, new_key});
+        nsz_moved_[old_key] = new_key;
+        Log::Info("Satronho NX: los datos del NSZ %s pasan a %s (%s)", old_key.c_str(), new_key.c_str(), nsp_utf8.c_str());
+    }
+    if (rekeys.empty()) return false;
+    ApplyRekeys(rekeys, {});
+    games_dirty_ = true;
+    native_lib_t_ = -10;
+    return true;
+}
+
 void App::LaunchExternal(const Game& g) {
     if (!NxAvailable()) {
         Toast("Los juegos de Switch se juegan con Satronho NX, en el celular.", GuideId::MechaRidds, 5);
@@ -499,6 +519,19 @@ void App::LaunchExternal(const Game& g) {
     // Si un NSZ hay que pasarlo a NSP, NX lo guarda en «Satronho Games/Juegos/NX», como todos los juegos
     // (sin carpeta pública no se manda: NX lo deja en la suya).
     const std::string destino = Paths::PublicRoot().empty() ? std::string() : Paths::ToUtf8(ImportFolder() / Paths::FromUtf8(NxSystem().name));
+    // Cada NSZ (el juego, su actualización y sus DLC) anota dónde quedará su NSP: al volver de NX, lo que
+    // tenía el NSZ (tiempo, historial, favorito) pasa al NSP. NX lo nombra igual que el NSZ.
+    if (!destino.empty()) {
+        std::vector<Game> partes = library_.NxParts(g.key);
+        partes.insert(partes.begin(), g);
+        for (const auto& p : partes) {
+            std::string ext = p.ext;
+            for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (ext != "nsz") continue;
+            const fs::path nsp = Paths::FromUtf8(destino) / Paths::FromUtf8(Paths::ToUtf8(p.path.stem()) + ".nsp");
+            library_.SetGameOption(p.key, "nx_nsp", Paths::ToUtf8(nsp));
+        }
+    }
     NativeUi::Emit("{\"t\":\"nx\",\"clave\":" + NativeUi::Quote(g.key) + ",\"ruta\":" + NativeUi::Quote(g.path_utf8) + ",\"titulo\":" +
                    NativeUi::Quote(nombre.empty() ? g.title : nombre) + ",\"destino\":" + NativeUi::Quote(destino) + ",\"extras\":[" + extras + "]}");
 #else
@@ -715,10 +748,21 @@ bool App::NativeCommandPhone(const std::vector<std::string>& a) {
         if (const Game* g = FindGame(arg(1))) {
             library_.MarkPlayed(g->key);
             if (s > 0) library_.AddPlaytime(g->key, s);
-            games_dirty_ = true;
-            native_lib_t_ = -10;
             Log::Info("Satronho NX: %s, %lld s", g->title.c_str(), s);
+        } else if (auto moved = nsz_moved_.find(arg(1)); moved != nsz_moved_.end()) {
+            // Sus datos ya pasaron al NSP (la biblioteca se revisó antes de que llegara el tiempo).
+            library_.MarkPlayed(moved->second);
+            if (s > 0) library_.AddPlaytime(moved->second, s);
+            Log::Info("Satronho NX: %s (ya en su NSP %s), %lld s", arg(1).c_str(), moved->second.c_str(), s);
+        } else if (!arg(1).empty() && !library_.GameOption(arg(1), "nx_nsp").empty()) {
+            // El NSZ ya no está (NX lo borró al pasarlo a NSP): el tiempo se anota en su clave y pasa al NSP.
+            library_.MarkPlayed(arg(1));
+            if (s > 0) library_.AddPlaytime(arg(1), s);
+            Log::Info("Satronho NX: %s (NSZ convertido), %lld s", arg(1).c_str(), s);
         }
+        MigrateConvertedNsz();
+        games_dirty_ = true;
+        native_lib_t_ = -10;
         // NX pudo pasar un NSZ a NSP (y borrar el NSZ): la biblioteca se vuelve a revisar.
         Rescan();
         return true;

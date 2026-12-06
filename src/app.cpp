@@ -746,6 +746,8 @@ void App::Frame() {
 #endif
 
     if (library_.TakeChanged()) {
+        // Si el hub se cerró mientras NX convertía un NSZ, sus datos pasan al NSP aquí.
+        MigrateConvertedNsz();
         ClassifyNxByName();
         games_dirty_ = true;
         if (settings_.covers && !qa_.count("fresh")) covers_.QueueDownloads(library_.Snapshot());
