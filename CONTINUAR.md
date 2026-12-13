@@ -3,6 +3,25 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 35 (13 dic): los juegos borrados ya no siguen apareciendo
+
+- En Android lo que se borra no se elimina: MediaStore lo deja en la misma carpeta como
+  `.trashed-<fecha de caducidad>-<nombre>` (oculto para el explorador) hasta vaciar la papelera, unos
+  30 días. La biblioteca lo veía como un juego: en el POCO de Ridds había 13 `.trashed-…` en
+  «Satronho Games/Juegos/NX» (33,5 GB: Donkey Kong, Mario, Zelda…) que seguían saliendo y abriendo.
+- `Library` (escaneo) se salta todo lo oculto (`Hidden()`: nombre que empieza por punto), archivos y
+  carpetas (también `.descomprimiendo`). `PhoneScan` también ignora archivos ocultos (las carpetas
+  ocultas ya las saltaba).
+- Satronho NX build 68 hace lo mismo en su lista de juegos y contenido externo (`GameHelper.isHidden`).
+- Probado en Linux con `SATRONHO_QA="carpeta=…"`: con `Vivo.nes`, `.trashed-…-Borrado.nes` y
+  `.descomprimiendo/Temp.nes` la biblioteca cuenta 1 juego.
+- **Pendiente (ideas que Ridds aprobó como dirección, sin hacer):** botón «Liberar espacio» (copias
+  escondidas, caché de descomprimidos de .zip/.7z en `user/cache/descomprimidos`, carpetas privadas
+  viejas tras la mudanza, carpetas de la biblioteca fuera de «Satronho Games»); que lo descomprimido de
+  .zip/.7z vaya a «Satronho Games» (regla de Ridds); que el registro anote la ruta del juego en NX.
+- **Falta probar** (Ridds): en el POCO, con la papelera sin vaciar, los juegos borrados ya no salen ni en
+  el hub ni en NX 68.
+
 ## Build 34 (6 dic): el tiempo de juego pasa del NSZ al NSP y Novedades en 5 idiomas
 
 - **NSZ → NSP sin perder datos** (Android): al abrir un juego de Switch, `LaunchExternal` anota en cada

@@ -33,6 +33,12 @@ std::string Lower(std::string s) {
     return s;
 }
 
+// Archivo o carpeta oculta (empieza por punto), como «.trashed-…» de la papelera de Android.
+bool Hidden(const fs::path& p) {
+    const auto name = p.filename().native();
+    return !name.empty() && name[0] == '.';
+}
+
 // "Super Juego (USA) (Rev 1) [!]" -> título "Super Juego", etiquetas "USA", "Rev 1".
 void SplitTitle(const std::string& name, std::string& title, std::vector<std::string>& tags) {
     title.clear();
@@ -513,6 +519,13 @@ void Library::ScanLoop() {
             for (; !ec && it != end && !cancel_; it.increment(ec)) {
                 if (it.depth() > 6) {
                     it.disable_recursion_pending();
+                    continue;
+                }
+                // Lo oculto (nombre que empieza por punto) no es un juego: en Android, lo que se borra
+                // queda en la papelera como «.trashed-…» en la misma carpeta hasta que se vacía, y
+                // «.descomprimiendo» es la carpeta de paso al importar.
+                if (Hidden(it->path())) {
+                    if (it->is_directory(ec)) it.disable_recursion_pending();
                     continue;
                 }
                 if (!it->is_regular_file(ec)) continue;

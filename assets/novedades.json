@@ -2,6 +2,25 @@
   "builds": [
     {
       "version": "Esta build",
+      "fecha": "13 de diciembre de 2026",
+      "titulo": "Los juegos que borras ya no siguen apareciendo",
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "texto": "En el celular, lo que borras no se elimina de una vez: queda escondido en la misma carpeta como «.trashed-…» hasta que se vacía la papelera del teléfono. La biblioteca lo tomaba como un juego más, así que los juegos borrados seguían saliendo y abriendo. Ahora se ignoran esos archivos y todo lo oculto. Para liberar el espacio, vacía la papelera del teléfono."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "«Buscar juegos en todo el teléfono» tampoco cuenta los archivos de la papelera."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Para que tampoco aparezcan en Satronho NX, actualiza NX a la build 68 o más nueva."
+        }
+      ]
+    },
+    {
+      "version": "Build 34",
       "fecha": "6 de diciembre de 2026",
       "titulo": "Tu tiempo de juego se queda con el NSP y las Novedades hablan tu idioma",
       "cambios": [

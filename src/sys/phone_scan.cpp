@@ -96,6 +96,8 @@ void PhoneScan::Run(std::vector<fs::path> roots, std::set<std::string> known, fs
                 continue;
             }
             if (!it->is_regular_file(ec)) continue;
+            // Lo oculto no cuenta: lo borrado queda en la papelera de Android como «.trashed-…».
+            if (name.empty() || name[0] == '.') continue;
             ++files_;
             const std::string lname = Lower(name);
             std::string ext = Lower(Paths::ToUtf8(p.extension()));
