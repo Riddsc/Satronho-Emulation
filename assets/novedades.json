@@ -3,6 +3,25 @@
     {
       "version": "Esta build",
       "fecha": "22 de diciembre de 2026",
+      "titulo": "Tus partidas, a salvo aunque el disco se llene",
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "texto": "Si el equipo se queda sin espacio, la partida anterior ya no se daña: Satronho comprueba que la nueva quedó completa antes de cambiarla."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "Si una partida no se puede guardar, un guía te avisa en el momento para que liberes espacio."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "Satronho NX se baja en su versión más reciente (build 68), en PC y en el celular."
+        }
+      ]
+    },
+    {
+      "version": "Build 36",
+      "fecha": "22 de diciembre de 2026",
       "titulo": "Todo se lee mejor, sobre todo en el tema Claro",
       "cambios": [
         {

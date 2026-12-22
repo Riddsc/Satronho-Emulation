@@ -1545,6 +1545,7 @@ bool App::StartGame(const fs::path& rom) {
     ses_stutters0_ = perf_.stutters;
     uncommitted_s_ = 0;
     sram_timer_ = 0;
+    sram_warned_at_ = 0;
     paused_ = false;
     menu_open_ = false;
     in_game_ = true;
@@ -1575,6 +1576,19 @@ void App::CommitPlaytime() {
     }
 }
 
+// Guarda la partida y, si no se pudo, lo dice: el juego cree que guardó. Mientras siga fallando se
+// repite cada cinco minutos (y siempre al salir), no cada 30 segundos.
+void App::SaveGameSram(bool leaving) {
+    if (core_.SaveSram()) {
+        sram_warned_at_ = 0;
+        return;
+    }
+    const Uint64 now = SDL_GetTicks();
+    if (!leaving && sram_warned_at_ && now - sram_warned_at_ < 300000) return;
+    sram_warned_at_ = std::max<Uint64>(now, 1);
+    Toast("No pude guardar tu partida. Libera espacio en el disco: lo último que guardaste sigue a salvo.", GuideId::Samy, 8);
+}
+
 void App::StopGame() {
     if (!in_game_) return;
     PerfHint::End();
@@ -1585,6 +1599,7 @@ void App::StopGame() {
     input_.ClearGame();
     RecordSession();
     CommitPlaytime();
+    SaveGameSram(true);
     core_.UnloadGame();
     input_.ApplyRumble(core_, false);
     audio_.Clear();
@@ -1632,7 +1647,7 @@ void App::SetMenuOpen(bool open) {
     if (open) {
         menu_section_ = 0;
         RefreshSlotThumbs();
-        core_.SaveSram();
+        SaveGameSram();
     }
 }
 
@@ -1758,7 +1773,7 @@ void App::EmulateTick(double dt) {
     if (uncommitted_s_ > 60) CommitPlaytime();
     if (sram_timer_ > 30) {
         sram_timer_ = 0;
-        core_.SaveSram();
+        SaveGameSram();
     }
 }
 
@@ -1903,7 +1918,7 @@ void App::RefreshSlotThumbs() {
 void App::SaveSlot(int slot, bool quiet) {
     const fs::path p = StatePath(slot);
     if (!core_.SaveStateFile(p)) {
-        if (!quiet) Toast("No se pudo guardar el estado.", GuideId::Samy, 3);
+        if (!quiet) Toast("No se pudo guardar el estado. Revisa que haya espacio en el disco.", GuideId::Samy, 5);
         return;
     }
     unsigned w, h;

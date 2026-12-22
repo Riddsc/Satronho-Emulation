@@ -95,7 +95,7 @@ public:
     bool LoadState(const std::vector<uint8_t>& in);
     bool SaveStateFile(const fs::path& file) const;
     bool LoadStateFile(const fs::path& file);
-    void SaveSram();
+    bool SaveSram(); // false: no se pudo guardar (la partida anterior sigue intacta)
 
     // Opciones del núcleo.
     std::vector<CoreOption>& Options() { return options_; }

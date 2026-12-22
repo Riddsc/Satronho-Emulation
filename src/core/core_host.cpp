@@ -39,7 +39,14 @@ bool WriteFileAtomic(const fs::path& file, const void* data, size_t size) {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         if (!out) return false;
         out.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
-        if (!out) return false;
+        // Hasta cerrar no se sabe si de verdad quedó en el disco: una partida pequeña espera en memoria y,
+        // sin espacio, falla justo aquí. Si no quedó entera, la partida anterior no se toca.
+        out.close();
+        std::error_code e;
+        if (!out || fs::file_size(tmp, e) != size || e) {
+            fs::remove(tmp, e);
+            return false;
+        }
     }
     std::error_code ec;
     fs::rename(tmp, file, ec);
@@ -441,28 +448,33 @@ void CoreHost::LoadSram() {
     sram_snapshot_.assign(static_cast<uint8_t*>(mem), static_cast<uint8_t*>(mem) + size);
 }
 
-void CoreHost::SaveSram() {
-    if (!game_loaded_) return;
+bool CoreHost::SaveSram() {
+    if (!game_loaded_) return true;
     const size_t size = retro_get_memory_size_(RETRO_MEMORY_SAVE_RAM);
     const auto* mem = static_cast<const uint8_t*>(retro_get_memory_data_(RETRO_MEMORY_SAVE_RAM));
-    if (!size || !mem) return;
-    if (sram_snapshot_.size() == size && std::memcmp(sram_snapshot_.data(), mem, size) == 0) return;
+    if (!size || !mem) return true;
+    if (sram_snapshot_.size() == size && std::memcmp(sram_snapshot_.data(), mem, size) == 0) return true;
     // Antes de la primera escritura de cada sesión se guarda una copia de la partida anterior
     // (.srm.bak), por si el juego o el núcleo la dañan.
     if (!sram_backed_up_) {
-        std::error_code ec;
         const fs::path cur = SramPath();
-        if (fs::exists(cur, ec)) {
+        std::vector<uint8_t> before;
+        if (ReadFile(cur, before) && !before.empty()) {
+            // Con el mismo cuidado que la partida: sin espacio, la copia anterior se queda como está.
             fs::path bak = cur;
             bak += ".bak";
-            fs::copy_file(cur, bak, fs::copy_options::overwrite_existing, ec);
+            sram_backed_up_ = WriteFileAtomic(bak, before.data(), before.size());
+        } else {
+            sram_backed_up_ = true;
         }
-        sram_backed_up_ = true;
     }
     if (WriteFileAtomic(SramPath(), mem, size)) {
         sram_snapshot_.assign(mem, mem + size);
         Log::Info("Partida guardada (%zu bytes)", size);
+        return true;
     }
+    Log::Warn("No se pudo guardar la partida (%zu bytes): ¿sin espacio?", size);
+    return false;
 }
 
 // ---------------------------------------------------------------- imagen

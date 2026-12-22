@@ -292,7 +292,7 @@ bool WriteZip(const fs::path& out, const std::vector<std::pair<std::string, std:
         FILE* f = std::fopen(out.c_str(), "wb");
 #endif
         ok = f && std::fwrite(buf, 1, size, f) == size;
-        if (f) std::fclose(f);
+        if (f && std::fclose(f) != 0) ok = false; // sin espacio, el fallo sale al cerrar
     }
     mz_zip_writer_end(&z);
     if (buf) mz_free(buf); // el .zip terminado pasó a ser nuestro

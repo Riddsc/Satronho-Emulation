@@ -82,7 +82,7 @@ void App::SetNativeMenu(bool open) {
     native_menu_ = open;
     audio_.SetPaused(open || paused_);
     NativeUi::ResetTouch();
-    if (open) core_.SaveSram();
+    if (open) SaveGameSram();
 }
 
 // ---------------------------------------------------------------- órdenes de Kotlin

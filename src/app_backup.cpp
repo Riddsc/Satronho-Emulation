@@ -223,7 +223,7 @@ fs::path App::BackupFolder() const {
 
 void App::BackupAndShare(const std::vector<Game>& games, const std::string& what) {
     // Con un juego abierto, su partida se guarda antes: si no, el respaldo llevaba la de antes.
-    if (in_game_) core_.SaveSram();
+    if (in_game_) SaveGameSram();
     char stamp[32];
     const std::time_t now = std::time(nullptr);
     std::strftime(stamp, sizeof stamp, "%Y-%m-%d %H-%M", std::localtime(&now));

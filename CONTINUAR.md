@@ -3,6 +3,19 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Siguiente build (rama `guardado-seguro`, sin publicar): partidas a salvo sin espacio
+
+- `WriteFileAtomic` (`core_host.cpp`) no revisaba el cierre del archivo: con el disco lleno, una partida
+  pequeña (probado con 512 y 2048 bytes) quedaba en 0 bytes y se daba por guardada. Ahora cierra, compara
+  el tamaño y, si falta algo, deja la partida anterior. La copia `.srm.bak` va con el mismo cuidado.
+- `CoreHost::SaveSram` devuelve si guardó; `App::SaveGameSram` avisa (cada 5 min mientras falle y al salir).
+- `Archive::WriteZip` (respaldos) también revisa el cierre.
+- `remoto/nx.json` apunta a la build 68 de NX en PC y Android (ya en `main`). **Cada build nueva de NX:
+  cambiar los dos enlaces cuando el release ya tenga el APK.** No usar `releases/latest`: el hub de PC
+  compara el enlace para saber si hay otra versión.
+- **Falta probar** (Ridds): guardar en un juego de NES o Game Boy y volver a abrirlo; abrir un juego de
+  Switch desde el hub en PC y en el celular con NX 68.
+
 ## Build 36 (22 dic): textos legibles en todos los temas (PC)
 
 - `Ink(color)` (`ui/kit`): el mismo color, aclarado u oscurecido lo justo (contraste 4,6 contra `Surface2`)

@@ -79,6 +79,7 @@ private:
     void RequestStart(const fs::path& rom, bool resume = false);
     bool StartGame(const fs::path& rom);
     void StopGame();
+    void SaveGameSram(bool leaving = false);
     void EmulateTick(double dt);
     void Step(bool rewinding, bool fast_forward);
     void RunAheadFrame(int frames);
@@ -548,6 +549,7 @@ private:
     std::string LastSessionBadge(const std::string& key) const;
     double uncommitted_s_ = 0;
     double sram_timer_ = 0;
+    unsigned long long sram_warned_at_ = 0; // cuándo se avisó que la partida no se pudo guardar
     std::vector<uint8_t> runahead_state_;
     RewindBuffer rewind_;
     std::vector<uint8_t> rewind_tmp_;
