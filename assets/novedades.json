@@ -2,6 +2,29 @@
   "builds": [
     {
       "version": "Esta build",
+      "fecha": "22 de diciembre de 2026",
+      "titulo": "Todo se lee mejor, sobre todo en el tema Claro",
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "texto": "En PC, los nombres de consolas y guías y los avisos de color ajustan su tono al tema: en el Claro ya no se pierden contra el fondo."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "En PC, el gris más tenue es más claro en los temas oscuros y los botones morados del tema Claro llevan letra blanca."
+        },
+        {
+          "tipo": "mejora",
+          "texto": "En PC, el consejo de la esquina se recoge solo a los 14 segundos y queda la cara del guía. Tócala para ver otro consejo."
+        },
+        {
+          "tipo": "arreglo",
+          "texto": "«Sin jugar» ya sale en tu idioma en toda la biblioteca."
+        }
+      ]
+    },
+    {
+      "version": "Build 35",
       "fecha": "13 de diciembre de 2026",
       "titulo": "Los juegos que borras ya no siguen apareciendo",
       "cambios": [

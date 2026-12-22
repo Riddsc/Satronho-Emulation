@@ -3,6 +3,16 @@
 Notas de traspaso entre sesiones de Claude. Lo más nuevo va arriba. Lee también `CLAUDE.md` (cómo
 trabaja Ridds) y `SATRONHO.md` (cómo está hecho).
 
+## Build 36 (22 dic): textos legibles en todos los temas (PC)
+
+- `Ink(color)` (`ui/kit`): el mismo color, aclarado u oscurecido lo justo (contraste 4,6 contra `Surface2`)
+  para usarlo como **letra**. Todo texto de color va con `Ink`; fondos, bordes e iconos siguen igual. No
+  usarlo sobre fondos oscuros fijos (la etiqueta de consola encima de la carátula).
+- `Color::Dim` más claro en los temas oscuros y más oscuro en el Claro. El botón principal lleva letra
+  blanca en el tema Claro. Los morados no cambiaron.
+- El consejo de la esquina se recoge a los 14 s (`bubble_age_`) y al tocar la cara vuelve con otro consejo.
+- **Falta probar** (Ridds): en Windows, el consejo que se recoge y el tema Claro.
+
 ## Build 35 (13 dic): los juegos borrados ya no siguen apareciendo
 
 - En Android lo que se borra no se elimina: MediaStore lo deja en la misma carpeta como
