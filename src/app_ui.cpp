@@ -237,7 +237,7 @@ void App::DrawLoading() {
     if (gs) {
         FontScope f(GetFonts().medium, 14);
         const ImVec2 ts = ImGui::CalcTextSize(Tr(gs->full.c_str()));
-        dl->AddText({c.x - ts.x * 0.5f, c.y + chh * 0.5f + S(10)}, U32(gs->color), Tr(gs->full.c_str()));
+        dl->AddText({c.x - ts.x * 0.5f, c.y + chh * 0.5f + S(10)}, U32(Ink(gs->color)), Tr(gs->full.c_str()));
     }
     // Puntitos que avanzan (cada cuadro dibujado mueve uno).
     const int dot = static_cast<int>(ImGui::GetTime() * 6) % 3;
@@ -408,7 +408,7 @@ void App::DrawCoreMissing() {
     PanelBegin("##sin_nucleo", {0, 0}, LightTheme() ? 0xFBE3E8 : 0x2A1622);
     std::string names;
     for (const auto& n : missing_cores_) names += (names.empty() ? "" : ", ") + n;
-    IconText(Icon::Info, ("Falta el núcleo de: " + names).c_str(), U32(Color::Red));
+    IconText(Icon::Info, ("Falta el núcleo de: " + names).c_str(), U32(Ink(Color::Red)));
     Muted("Esos emuladores necesitan sus archivos en la carpeta «cores» junto al programa. Vuelve a descargar la build completa desde los Releases.");
     PanelEnd();
     ImGui::Dummy({0, S(12)});
@@ -678,7 +678,7 @@ void App::DrawLibrary() {
             const float nw = ImGui::CalcTextSize(Tr(sys.full.c_str())).x;
             FontScope f2(GetFonts().medium, 13);
             const std::string sub = Fmt(part.size() == 1 ? "%s  ·  %zu juego" : "%s  ·  %zu juegos", sys.hint.c_str(), part.size());
-            dl->AddText({hp.x + S(54) + nw + S(12), hp.y + (hh - ImGui::GetFontSize()) * 0.5f + S(1)}, U32(sys.color), Tr(sub.c_str()));
+            dl->AddText({hp.x + S(54) + nw + S(12), hp.y + (hh - ImGui::GetFontSize()) * 0.5f + S(1)}, U32(Ink(sys.color)), Tr(sub.c_str()));
         }
         // Línea fina con el color de la consola.
         dl->AddRectFilled({hp.x, hp.y + hh + S(6)}, {hp.x + width, hp.y + hh + S(7.5f)}, U32(Color::Border));
@@ -719,7 +719,7 @@ void App::DrawContinueHero(const Game& g, float width) {
     const float text_w = narrow ? width - (tx - p.x) - S(14) : width - S(420);
     {
         FontScope f(GetFonts().semibold, 12);
-        dl->AddText({tx, p.y + S(narrow ? 16 : 24)}, U32(Color::Gold), Tr("SEGUIR JUGANDO"));
+        dl->AddText({tx, p.y + S(narrow ? 16 : 24)}, U32(Ink(Color::Gold)), Tr("SEGUIR JUGANDO"));
     }
     Ellipsize(dl, GetFonts().bold, narrow ? S(20) : S(26), {tx, p.y + S(narrow ? 34 : 44)}, U32(Color::Text), g.title, text_w, 1);
     {
@@ -786,7 +786,7 @@ bool App::GameContextMenu(const Game& g) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu(Tr("Tiempo de juego"))) {
-            ImGui::TextDisabled("%s", g.playtime_s > 0 ? FormatPlaytime(g.playtime_s).c_str() : "Sin jugar");
+            ImGui::TextDisabled("%s", g.playtime_s > 0 ? FormatPlaytime(g.playtime_s).c_str() : Tr("Sin jugar"));
             if (ImGui::MenuItem(Tr("Volver a cero"), nullptr, false, g.playtime_s > 0)) {
                 library_.ResetPlaytime(g.key);
                 games_dirty_ = true;
@@ -886,7 +886,7 @@ bool App::DrawGameRow(const Game& g, float w, float h, bool selected) {
     {
         std::string meta = (sys ? sys->full : g.system);
         if (!g.tags.empty()) meta += "  ·  " + g.tags.front();
-        Ellipsize(dl, GetFonts().medium, S(12.5f), {x, p.y + h * 0.5f + S(3)}, U32(col), meta, w * 0.42f, 1);
+        Ellipsize(dl, GetFonts().medium, S(12.5f), {x, p.y + h * 0.5f + S(3)}, U32(Ink(col)), meta, w * 0.42f, 1);
     }
     // Columnas a la derecha: jugado, favorito y jugar.
     const float right = p.x + w - S(16);
@@ -993,7 +993,7 @@ bool App::DrawGameCard(const Game& g, float w, float h, bool selected) {
     Ellipsize(dl, GetFonts().semibold, S(15), {a.x + S(14), a.y + cover_h + S(12)}, U32(Color::Text), g.title, w - S(28), 1);
     {
         FontScope f(GetFonts().regular, 12.5f);
-        std::string meta = g.playtime_s > 0 ? FormatPlaytime(g.playtime_s) : std::string("Sin jugar");
+        std::string meta = g.playtime_s > 0 ? FormatPlaytime(g.playtime_s) : std::string(Tr("Sin jugar"));
         if (!g.tags.empty()) {
             meta += "  ·  " + g.tags.front();
         }
@@ -1306,7 +1306,7 @@ void App::DrawNews() {
         PanelBegin("##build", {0, 0});
         {
             FontScope f(GetFonts().semibold, 12);
-            ImGui::PushStyleColor(ImGuiCol_Text, V4(Color::Pink));
+            ImGui::PushStyleColor(ImGuiCol_Text, V4(Ink(Color::Pink)));
             ImGui::TextUnformatted((std::string(Tr(b["version"].String().c_str())) + "  ·  " + LocalDate(b["fecha"].String())).c_str());
             ImGui::PopStyleColor();
         }
@@ -2088,7 +2088,7 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
             ImGui::PopStyleColor();
         } else {
             const double age = SDL_GetTicks() / 1000.0 - input_.last_input_time;
-            ImGui::PushStyleColor(ImGuiCol_Text, V4(age < 1.5 ? Color::Gold : Color::Dim));
+            ImGui::PushStyleColor(ImGuiCol_Text, V4(age < 1.5 ? Ink(Color::Gold) : Color::Dim));
             ImGui::TextUnformatted(Tr(input_.last_input.empty() ? "Presiona cualquier botón para verlo en vivo." : ("Último botón: " + input_.last_input).c_str()));
             ImGui::PopStyleColor();
         }
@@ -2119,7 +2119,7 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
         dl->AddRect(pos, {pos.x + cell_w, pos.y + cell_h}, U32(down ? Color::Gold : cap ? Color::Accent : Color::Border), S(12), down || cap ? S(2) : 1.0f);
         {
             FontScope f(GetFonts().semibold, 13.5f);
-            dl->AddText({pos.x + S(10), pos.y + S(6)}, U32(down ? Color::Gold : Color::Text), Tr(label_of(id)));
+            dl->AddText({pos.x + S(10), pos.y + S(6)}, U32(down ? Ink(Color::Gold) : Color::Text), Tr(label_of(id)));
         }
         const float cw = cell_w - S(16);
         ImGui::SetCursorScreenPos({pos.x + S(8), pos.y + S(27)});
@@ -2226,7 +2226,7 @@ void App::DrawControllerEditor(const SystemDef& sys, int player, bool compact) {
                 FontScope f(GetFonts().medium, 12.5f);
                 const char* l = label_of(id);
                 const float tw = ImGui::CalcTextSize(Tr(l)).x;
-                dl->AddText({pos.x + (w - tw) * 0.5f, pos.y}, U32(down ? Color::Gold : Color::Text), Tr(l));
+                dl->AddText({pos.x + (w - tw) * 0.5f, pos.y}, U32(down ? Ink(Color::Gold) : Color::Text), Tr(l));
             }
             ImGui::SetCursorScreenPos({pos.x, pos.y + S(18)});
             const int r = BindingChip("##b", dev_key, dev_key ? Input::KeyLabel(m.keys[id]) : Input::PadCodeLabel(m.pad[id], family), cap, down, w);
@@ -2517,7 +2517,7 @@ void App::DrawStyleChooser(const SystemDef& sys, bool compact) {
             FontScope f(GetFonts().medium, 11.5f);
             const std::string t = pad_name.empty() ? Tr("Sugerido para el dedo") : Tr("Sugerido para tu control");
             const float tw = ImGui::CalcTextSize(t.c_str()).x;
-            dl->AddText({p.x + (cw - tw) * 0.5f, p.y + ch - S(22)}, U32(Color::Gold), t.c_str());
+            dl->AddText({p.x + (cw - tw) * 0.5f, p.y + ch - S(22)}, U32(Ink(Color::Gold)), t.c_str());
         }
         if (sel) DrawIcon(dl, Icon::Check, {p.x + cw - S(18), p.y + S(18)}, S(16), U32(Color::Accent));
         ImGui::PopID();
@@ -3446,6 +3446,28 @@ void App::DrawGuideBubble() {
     }
     const float h = text_h + S(74);
     const float av = S(60);
+    // El consejo se lee un momento y se recoge: queda solo la cara, para no tapar los botones de la
+    // página. Al tocarla vuelve a salir.
+    bubble_age_ += ImGui::GetIO().DeltaTime;
+    if (bubble_age_ > 14.0) {
+        ImGui::SetNextWindowPos({vp->Pos.x + vp->Size.x - av - S(26), vp->Pos.y + vp->Size.y - av - S(30)});
+        ImGui::SetNextWindowSize({av + S(8), av + S(8)});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {S(4), S(4)});
+        ImGui::Begin("##burbuja_cara", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+        const ImVec2 fp = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton("##abrir_consejo", {av, av})) {
+            bubble_age_ = 0;
+            tip_timer_ = 0;
+        }
+        ImDrawList* fdl = ImGui::GetWindowDrawList();
+        const Image& face = guides_[static_cast<int>(tip.guide)];
+        if (face) fdl->AddImageRounded(face.Ref(), fp, {fp.x + av, fp.y + av}, {0, 0}, {1, 1}, IM_COL32_WHITE, av * 0.5f);
+        else fdl->AddCircleFilled({fp.x + av * 0.5f, fp.y + av * 0.5f}, av * 0.5f, U32(g.color));
+        ImGui::End();
+        ImGui::PopStyleVar();
+        return;
+    }
     const ImVec2 pos(vp->Pos.x + vp->Size.x - w - av - S(40), vp->Pos.y + vp->Size.y - h - S(26));
     ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize({w + av + S(14), h});
@@ -3459,7 +3481,7 @@ void App::DrawGuideBubble() {
     dl->AddTriangleFilled({b1.x - 1, b1.y - S(34)}, {b1.x + S(12), b1.y - S(24)}, {b1.x - 1, b1.y - S(16)}, U32(Color::Surface, 0.98f));
     {
         FontScope f(GetFonts().bold, 14);
-        dl->AddText({b0.x + S(18), b0.y + S(14)}, U32(g.color), Tr(g.name));
+        dl->AddText({b0.x + S(18), b0.y + S(14)}, U32(Ink(g.color)), Tr(g.name));
     }
     {
         FontScope f(GetFonts().regular, 13.5f);
@@ -3475,6 +3497,7 @@ void App::DrawGuideBubble() {
     if (IconButton("##sig", Icon::ChevronRight, S(28), U32(Color::Muted), "Otro consejo")) {
         tip_index_ = NextTip();
         tip_timer_ = 0;
+        bubble_age_ = 0;
     }
     ImGui::SameLine(0, S(4));
     if (IconButton("##cerrar", Icon::Close, S(28), U32(Color::Muted), "Ocultar por ahora")) bubble_closed_ = true;

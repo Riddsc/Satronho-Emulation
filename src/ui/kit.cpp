@@ -68,15 +68,15 @@ ImU32 Hsv(float h, float s, float v, float a) {
 const std::vector<Theme>& Themes() {
     static const std::vector<Theme> t = {
         {"Noche Satronho", "El morado de siempre, como Satronho NX.",
-         0x0F0D17, 0x13111D, 0x1B1829, 0x241F38, 0x2E2848, 0x2E2848, 0xEBE8F5, 0xA9A4C2, 0x6E6A86, 0x9B8CFF, 0xA78BFA, false},
+         0x0F0D17, 0x13111D, 0x1B1829, 0x241F38, 0x2E2848, 0x2E2848, 0xEBE8F5, 0xA9A4C2, 0x9089AE, 0x9B8CFF, 0xA78BFA, false},
         {"Medianoche", "Azul profundo, tranquilo para jugar de noche.",
-         0x0A0F1C, 0x0E1426, 0x141C33, 0x1B2542, 0x253153, 0x253153, 0xE6ECF8, 0x9DABC8, 0x65728F, 0x6EA8FF, 0x8DBBFF, false},
+         0x0A0F1C, 0x0E1426, 0x141C33, 0x1B2542, 0x253153, 0x253153, 0xE6ECF8, 0x9DABC8, 0x8792B0, 0x6EA8FF, 0x8DBBFF, false},
         {"Atardecer", "Cálido, con naranjas de arcade.",
-         0x160E0C, 0x1C1210, 0x261915, 0x32211C, 0x422C25, 0x422C25, 0xF6EBE6, 0xC7ABA0, 0x8A7068, 0xFF9F5A, 0xFFB37A, false},
+         0x160E0C, 0x1C1210, 0x261915, 0x32211C, 0x422C25, 0x422C25, 0xF6EBE6, 0xC7ABA0, 0xA58B82, 0xFF9F5A, 0xFFB37A, false},
         {"Bosque", "Verdes suaves, descansa la vista.",
-         0x0B1310, 0x0F1915, 0x15231D, 0x1C2E26, 0x263D32, 0x263D32, 0xE6F3EC, 0x9EBDAE, 0x667F72, 0x5FD39A, 0x7FE0B0, false},
+         0x0B1310, 0x0F1915, 0x15231D, 0x1C2E26, 0x263D32, 0x263D32, 0xE6F3EC, 0x9EBDAE, 0x7F9A8B, 0x5FD39A, 0x7FE0B0, false},
         {"Claro", "Fondo claro para jugar de día.",
-         0xF2F0F7, 0xE8E5F1, 0xFFFFFF, 0xEDE9F7, 0xDDD7EF, 0xD5CFE6, 0x1E1A2E, 0x575170, 0x878199, 0x6B55F0, 0x7E6AF2, true},
+         0xF2F0F7, 0xE8E5F1, 0xFFFFFF, 0xEDE9F7, 0xDDD7EF, 0xD5CFE6, 0x1E1A2E, 0x575170, 0x6A6480, 0x6B55F0, 0x7E6AF2, true},
     };
     return t;
 }
@@ -103,6 +103,27 @@ void ApplyTheme(int index) {
 }
 int CurrentTheme() { return g_theme; }
 bool LightTheme() { return Themes()[g_theme].light; }
+
+// Luz de un color (0 a 1), como la mide la norma de contraste.
+static float Luminance(unsigned rgb) {
+    auto ch = [](unsigned v) {
+        const float c = v / 255.0f;
+        return c <= 0.03928f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    };
+    return 0.2126f * ch((rgb >> 16) & 0xFF) + 0.7152f * ch((rgb >> 8) & 0xFF) + 0.0722f * ch(rgb & 0xFF);
+}
+
+unsigned Ink(unsigned rgb) {
+    const float back = Luminance(Color::Surface2);
+    const unsigned to = LightTheme() ? 0x000000 : 0xFFFFFF;
+    unsigned c = rgb;
+    for (int i = 1; i <= 20; ++i) {
+        const float l = Luminance(c);
+        if ((std::max(l, back) + 0.05f) / (std::min(l, back) + 0.05f) >= 4.6f) break;
+        c = Mix(rgb, to, i * 0.05f);
+    }
+    return c;
+}
 
 // ---------------------------------------------------------------- tipografía
 
@@ -584,10 +605,14 @@ bool Button(const char* label, ButtonKind kind, ImVec2 size, Icon icon, bool wit
     unsigned bg = Color::Surface2, fg = Color::Text, border = 0;
     float bg_a = 1.0f;
     switch (kind) {
-    case ButtonKind::Primary: bg = Mix(Color::Accent, 0xB7ACFF, hv); fg = 0x14101F; break;
+    case ButtonKind::Primary:
+        // En el tema claro el morado es más oscuro: la letra va blanca.
+        bg = Mix(Color::Accent, LightTheme() ? 0x5A45DC : 0xB7ACFF, hv);
+        fg = LightTheme() ? 0xFFFFFF : 0x14101F;
+        break;
     case ButtonKind::Secondary: bg = Mix(Color::Surface2, Color::Surface3, hv); border = Color::Border; break;
     case ButtonKind::Ghost: bg = Color::Surface2; bg_a = hv * 0.9f; break;
-    case ButtonKind::Danger: bg = Mix(0x3A1F2A, 0x4A2433, hv); fg = Color::Red; break;
+    case ButtonKind::Danger: bg = Mix(0x3A1F2A, 0x4A2433, hv); fg = Ink(Color::Red); break;
     }
     if (held) bg = Mix(bg, 0xFFFFFF, 0.06f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -655,7 +680,7 @@ bool NavItem(const char* label, Icon icon, bool selected, const char* badge, boo
         const ImVec2 b0(b1.x - bs.x - S(14), b1.y - bs.y - S(6));
         const bool soon = disabled;
         dl->AddRectFilled(b0, b1, U32(soon ? Color::Surface2 : accent, soon ? 1.0f : 0.22f), S(20));
-        dl->AddText({b0.x + S(7), b0.y + S(2.5f)}, U32(soon ? Color::Dim : accent), badge);
+        dl->AddText({b0.x + S(7), b0.y + S(2.5f)}, U32(soon ? Color::Dim : Ink(accent)), badge);
     }
     return pressed && !disabled;
 }
@@ -892,7 +917,7 @@ void Chip(const char* text, unsigned color, bool filled) {
     const ImVec2 sz(ts.x + S(16), ts.y + S(6));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(p, {p.x + sz.x, p.y + sz.y}, U32(color, filled ? 1.0f : 0.18f), sz.y * 0.5f);
-    dl->AddText({p.x + S(8), p.y + S(3)}, filled ? U32(0x14101F) : U32(color), text);
+    dl->AddText({p.x + S(8), p.y + S(3)}, filled ? U32(0x14101F) : U32(Ink(color)), text);
     ImGui::Dummy(sz);
 }
 
@@ -994,7 +1019,7 @@ void GuideBanner(const Image& avatar, const char* name, const char* role, unsign
     const float tx = p.x + pad * 2 + av;
     {
         FontScope f(GetFonts().bold, 15);
-        dl->AddText({tx, p.y + pad - S(2)}, U32(color), name);
+        dl->AddText({tx, p.y + pad - S(2)}, U32(Ink(color)), name);
         const float nw = ImGui::CalcTextSize(name).x;
         FontScope f2(GetFonts().medium, 12.5f);
         dl->AddText({tx + nw + S(10), p.y + pad + S(1)}, U32(Color::Dim), role);
@@ -1063,7 +1088,7 @@ void DrawCartridge(ImDrawList* dl, ImVec2 p0, ImVec2 p1, unsigned hue, const std
             fs2 *= lw * 0.9f / ts2.x;
             ts2 = semi->CalcTextSizeA(fs2, FLT_MAX, 0, label);
         }
-        dl->AddText(semi, fs2, {l0.x + (lw - ts2.x) * 0.5f, l1.y - band + (band - ts2.y) * 0.5f}, U32(Color::Gold), label);
+        dl->AddText(semi, fs2, {l0.x + (lw - ts2.x) * 0.5f, l1.y - band + (band - ts2.y) * 0.5f}, U32(Ink(Color::Gold)), label);
     };
 
     if (layout == Layout::GameBoy) {

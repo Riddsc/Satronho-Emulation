@@ -207,7 +207,7 @@ void App::DrawTools() {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + col_w - (bx - p.x) - S(110));
             {
                 FontScope fb(GetFonts().semibold, 14);
-                ImGui::PushStyleColor(ImGuiCol_Text, V4(down.empty() ? Color::Dim : Color::Gold));
+                ImGui::PushStyleColor(ImGuiCol_Text, V4(down.empty() ? Color::Dim : Ink(Color::Gold)));
                 ImGui::TextWrapped("%s", Tr(down.empty() ? "Presiona botones para verlos aquí." : down.c_str()));
                 ImGui::PopStyleColor();
             }

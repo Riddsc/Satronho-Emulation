@@ -405,7 +405,7 @@ void App::DrawGameBar() {
                 FontScope f(GetFonts().medium, touch ? 15.0f : 13.5f);
                 ImGui::TextUnformatted(Tr(HotkeyInfo(h).name));
                 ImGui::SameLine(S(240));
-                ImGui::PushStyleColor(ImGuiCol_Text, V4(Color::Gold));
+                ImGui::PushStyleColor(ImGuiCol_Text, V4(Ink(Color::Gold)));
                 ImGui::TextUnformatted(Tr(SDL_GetScancodeName(k)));
                 ImGui::PopStyleColor();
             }
@@ -473,7 +473,7 @@ void App::DrawGameBar() {
         const auto pads = input_.Gamepads();
         const std::string rt = Fmt("%s   %.0f FPS", pads.empty() ? "TECLADO" : pads.front().family_name.c_str(), perf_.fps);
         const float tw = ImGui::CalcTextSize(Tr(rt.c_str())).x;
-        fg->AddText({s1.x - tw - S(14), s0.y + (bh - ImGui::GetFontSize()) * 0.5f}, U32(Color::Green), Tr(rt.c_str()));
+        fg->AddText({s1.x - tw - S(14), s0.y + (bh - ImGui::GetFontSize()) * 0.5f}, U32(Ink(Color::Green)), Tr(rt.c_str()));
     }
 
     ImGui::PopStyleColor(7);

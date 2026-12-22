@@ -49,6 +49,8 @@ const std::vector<Theme>& Themes();
 void ApplyTheme(int index); // cambia los colores; después hay que llamar ApplyStyle()
 int CurrentTheme();
 bool LightTheme();
+// El mismo color, ajustado lo justo para que se lea como letra sobre el fondo del tema.
+unsigned Ink(unsigned rgb);
 
 ImU32 U32(unsigned rgb, float alpha = 1.0f);
 ImVec4 V4(unsigned rgb, float alpha = 1.0f);

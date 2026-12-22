@@ -895,7 +895,7 @@ void App::DrawImport() {
         if (st.skipped > 0) Muted(TrFmt("No repetí %d que ya tenías.", st.skipped).c_str(), 13);
         for (const auto& b : st.bios) Muted((std::string(Tr("BIOS agregada: ")) + b).c_str(), 13);
         for (const auto& e : st.errors) {
-            ImGui::PushStyleColor(ImGuiCol_Text, V4(Color::Pink));
+            ImGui::PushStyleColor(ImGuiCol_Text, V4(Ink(Color::Pink)));
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + w - S(44));
             ImGui::TextWrapped("%s", e.c_str());
             ImGui::PopTextWrapPos();

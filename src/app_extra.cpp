@@ -521,7 +521,7 @@ void App::DrawLibraryCarousel(const std::vector<const Game*>& list, const System
     {
         FontScope f(GetFonts().regular, 14);
         std::string meta = gs ? gs->full + "  ·  " : std::string();
-        meta += sel.playtime_s > 0 ? FormatPlaytime(sel.playtime_s) + " jugado" : std::string("Sin jugar");
+        meta += sel.playtime_s > 0 ? FormatPlaytime(sel.playtime_s) + " jugado" : std::string(Tr("Sin jugar"));
         if (sel.last_played > 0) meta += "  ·  " + FormatLastPlayed(sel.last_played);
         if (!sel.tags.empty()) meta += "  ·  " + sel.tags.front();
         Ellipsize(dl, GetFonts().regular, S(14), {ip.x, ip.y + S(40)}, U32(Color::Muted), meta, info_w, 1);
@@ -737,7 +737,7 @@ void App::DrawWhatsNew() {
             ImGui::BeginGroup();
             {
                 FontScope f(GetFonts().semibold, 12.5f);
-                ImGui::PushStyleColor(ImGuiCol_Text, V4(Color::Pink));
+                ImGui::PushStyleColor(ImGuiCol_Text, V4(Ink(Color::Pink)));
                 ImGui::TextUnformatted(Tr(build_ > 0 ? Fmt("BUILD %d INSTALADA", build_).c_str() : "LO NUEVO"));
                 ImGui::PopStyleColor();
             }
@@ -1077,7 +1077,7 @@ void App::DrawGuideChat() {
             dl->AddRectFilled({b0.x, b0.y + S(14)}, {b0.x + S(3), b1.y - S(14)}, U32(g.color, ease), S(2));
             {
                 FontScope f(GetFonts().bold, 13);
-                dl->AddText({b0.x + S(18), b0.y + S(11)}, U32(g.color, ease), Tr(g.name));
+                dl->AddText({b0.x + S(18), b0.y + S(11)}, U32(Ink(g.color), ease), Tr(g.name));
             }
             {
                 FontScope f(GetFonts().regular, 14.5f);
@@ -1649,7 +1649,7 @@ void App::DrawArchivePicker() {
             Ellipsize(dl, GetFonts().medium, S(14), {p.x + S(52), p.y + S(8)}, U32(Color::Text), base, inner - S(80), 1);
             {
                 FontScope f(GetFonts().regular, 12);
-                dl->AddText({p.x + S(52), p.y + S(27)}, U32(sys ? sys->color : Color::Muted), Tr(sys ? sys->full.c_str() : ""));
+                dl->AddText({p.x + S(52), p.y + S(27)}, U32(sys ? Ink(sys->color) : Color::Muted), Tr(sys ? sys->full.c_str() : ""));
             }
             ImGui::PopID();
             ImGui::Dummy({0, S(2)});

@@ -605,6 +605,7 @@ private:
     std::vector<Tip> tips_;
     int tip_index_ = 0;
     double tip_timer_ = 0;
+    double bubble_age_ = 0; // cuánto lleva abierto el consejo (después se recoge)
     bool bubble_closed_ = false;
     Json news_;
 
